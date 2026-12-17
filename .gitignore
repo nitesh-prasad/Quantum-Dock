@@ -13,3 +13,6 @@ $RECYCLE.BIN/
 
 #Rainmeter Backup
 *.bak
+# Quantum Dock: generated per user
+@Resources/Generated/*.inc
+dist/

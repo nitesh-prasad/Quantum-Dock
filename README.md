@@ -1,6 +1,6 @@
-# 🌌 QUANTUM DOCK for Rainmeter
+# 🌌 QUANTUM DOCK 2 for Rainmeter
 
-Introducing Quantum Dock for Rainmeter. The most customizable, light-weight feature feature-rich dock for Windows PC.
+Introducing Quantum Dock 2 for Rainmeter: a rebuilt, highly customizable, lightweight dock for Windows PC with magnification, real app icons, running indicators and auto-hide.
 
 ![Windows](https://img.shields.io/badge/Windows-117DD1?style=for-the-badge&logo=windows) ![Rainmeter](https://img.shields.io/badge/Rainmeter-4.5%20or%20greater-009B72?style=for-the-badge&logo=Rainmeter) [![Downloads](https://img.shields.io/github/downloads/nitesh-prasad/Quantum-Dock/total?style=for-the-badge)](https://niteshprasad.gumroad.com/l/quantum-dock) 
 
@@ -14,86 +14,65 @@ Best dock/launcher skin for Rainmeter. Lightweight with modern design. Highly cu
 
 ## Download
 
-Download the full version of **Quantum Dock**:
+**Quantum Dock 2 (latest):** download `Quantum.Dock.2_v2.0.rmskin` from the [Releases page](https://github.com/nitesh-prasad/Quantum-Dock/releases/latest) and double-click it to install.
 
 [![Download](https://img.shields.io/badge/Free-DOWNLOAD-brightgreen?style=for-the-badge&logo=gumroad)](https://niteshprasad.gumroad.com/l/quantum-dock)
 
+> **Looking for the original Quantum Dock (v1)?** It is still available: download it from the [v1.1 release](https://github.com/nitesh-prasad/Quantum-Dock/releases/tag/v1.1.0), or browse its code on the [`v1` branch](https://github.com/nitesh-prasad/Quantum-Dock/tree/v1).
+> Quantum Dock 2 installs as a separate skin ("Quantum Dock 2"), so both versions can be installed side by side.
 
+## Features of Quantum Dock 2
 
-## Features of Quantum Dock
-- Modern Design
-- Multiple customization options
-- Horizontal and Vertical modes
-- Horizontal and Vertical Gaps
-- Change padding of the dock
-- Customize Icon Size and Icon Angle
+### New in Quantum Dock 2
+- **Add apps in two clicks**: right-click the dock > *Add app...* and pick a program or shortcut
+- **Real app icons**: taken straight from each program, so no image files are needed
+- **Magnification**: icons grow smoothly under the cursor
+- **App names on hover** and a **bounce on launch**
+- **Running indicators**: a dot under apps that are open
+- **Snap to any screen edge** (bottom, top, left, right) with optional **auto-hide**
+- **Rounded, translucent background** with gradient and border
+- **One simple app list** (`@Resources\Apps.ini`) instead of hand-written skin code
+
+### Also
+- Customize icon size, gaps, padding and icon angle
+- Gradient/solid/transparent background with custom colors and opacity
 - 60+ preloaded icons
-- Gradient/Normal/Transparent background with support for custom colors
-- Customizable gradient angle and background opacity
-- Add remove entries easily
-- Comprehensive documentation and guide
+- Settings panel: right-click the dock > *Settings...*
 
-![Quantum Docks Icons](https://blogger.googleusercontent.com/img/a/AVvXsEgNzt3DoufW0upmg_axjjX-QlFTysiGmbDI2Pt9gq0w6yyo5QZzd6GSJx1RH-38a8Utjngd1i_Lw5us57-S4lYE71VKW0n1JBs4N69ZL0vYXRuuX9-WyY12rAysrCj8loouDYiOfZ0-t5E9AVZw3WlcGAza9ThEG145qv46VWG_DXEKxVoMBWTF9z-fJw=s16000)
+## Adding and editing apps
 
-## How to Customise Quantum Dock?
+Right-click the dock and choose **Add app...**, or **Edit app list** to open `@Resources\Apps.ini`. Each item looks like this:
 
-<p align="center">
-  <img src="https://blogger.googleusercontent.com/img/a/AVvXsEj0nE_oNsWNcY8weKpnBbvArJIa6PK-d88Vv7QveuVNAsUcbcmDV2ANN9XyGRnH-gQpVQXEt-Tcpqnyyf1exYXNUx6_4Q556bRkgFvNLFKGtzk7JT6WoQTE8t9UP2Pou5GOaNaMXtLWPylYN1KntxacfkJdur4vO0W3QLdul4KoUghN-pbo5deRzXI_cA=w640-h355" />
-</p>
-
-The skin consists of icons. Each icon uses the following structure:
-```
-[NAME]
-
-Meter=Image
-
-MeterStyle=Style
-
-ImageName="ICON"
-
-LeftMouseDoubleClickAction=[ACTION]
-
-MouseOverAction=[!SetOption #CURRENTSECTION# ImageName "ICON HOVER"][!UpdateMeter #CURRENTSECTION#][!Redraw]
-
-MouseLeaveAction=[!SetOption #CURRENTSECTION# ImageName "ICON"][!UpdateMeter #CURRENTSECTION#][!Redraw]
+```ini
+[Chrome]
+Name=Google Chrome
+Path=%PROGRAMFILES%\Google\Chrome\Application\chrome.exe
+; Optional:
+Icon=#@#Images\Internet\chrome.png
+Args=--incognito
+Process=chrome.exe
 ```
 
+| Key | Meaning |
+| --- | --- |
+| `Name` | Label shown when hovering |
+| `Path` | Program, shortcut, folder, website or shell command to open |
+| `Icon` | Image to use. Leave it out to use the program's own icon (websites and shell commands need one) |
+| `Args` | Extra arguments for the program |
+| `Process` | Process name for the running dot. Defaults to the program's file name; `none` turns it off |
+| `Type=Separator` | Draws a divider instead of an icon |
 
-***Explanation:***
+Items appear in the order listed. After editing the file, right-click the dock > **Refresh**.
 
-**NAME:** Unique name of the meter. (It shouldn't be used again in the file!)
+### Some example paths
 
-**ACTION:** What should happen when the user clicks on the icon.
-
-**ICON:** Standard icon location. (Valid file types: png, jpg, bmp, gif, tif, ico)
-
-**ICON HOVER:** Hover icon location.
-
----
-
-After editing the skin, right-click on it and choose "Refresh" for the modifications to take action!
-
-To edit the skin's settings, right-click on it and choose "Settings..."!
-
-You can find some preset icons located in "Quantum Dock\@Resources\Images"!
-
-
-
-### Some examples of [ACTION] :
-
-
-
-- To open a webpage : ["https://www.google.com"]
-- To start an application : ["C:\Program Files\Blender Foundation\Blender 3.0\blender-launcher.exe"]
-- Start windows settings : ["ms-settings:home"]  (for more info: <https://forum.rainmeter.net/viewtopic.php?t=22613>)
-- Control Panel: ["Control"]
-- This PC/ My Computer : [Shell:::{20D04FE0-3AEA-1069-A2D8-08002B30309D}]
-- Recycle Bin : [Shell:::{645FF040-5081-101B-9F08-00AA002F954E}]
-- Downloads : [Shell:::{374DE290-123F-4565-9164-39C4925E467B}]
-- Documents : [Shell:::{A8CDFF1C-4878-43be-B5FD-F8091C1C60D0}]
-- Pictures : [Shell:::{3ADD1653-EB32-4cb0-BBD7-DFA0ABB5ACCA}]
-- Music : [Shell:::{1CF1260C-4DD0-4ebb-811F-33C572699FDE}]
-
+- Webpage: `https://www.google.com`
+- Windows Settings: `ms-settings:`
+- Control Panel: `Control`
+- This PC: `Shell:::{20D04FE0-3AEA-1069-A2D8-08002B30309D}`
+- Recycle Bin: `Shell:::{645FF040-5081-101B-9F08-00AA002F954E}`
+- Downloads: `Shell:::{374DE290-123F-4565-9164-39C4925E467B}`
+- Documents: `Shell:::{A8CDFF1C-4878-43be-B5FD-F8091C1C60D0}`
 
 For more codes visit: <https://docs.rainmeter.net/tips/launching-windows-special-folders/>
 

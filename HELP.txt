@@ -21,56 +21,76 @@
 
 ===================================
 
->>> How to Customise Quantum Dock?
+>>> What's new in Quantum Dock 2
 
-- The skin consists of icons. Each icon uses the following structure:
-
-[NAME]
-Meter=Image
-MeterStyle=Style
-ImageName="ICON"
-LeftMouseDoubleClickAction=[ACTION]
-MouseOverAction=[!SetOption #CURRENTSECTION# ImageName "ICON HOVER"][!UpdateMeter #CURRENTSECTION#][!Redraw]
-MouseLeaveAction=[!SetOption #CURRENTSECTION# ImageName "ICON"][!UpdateMeter #CURRENTSECTION#][!Redraw]
-
-- Explanation:
-
-NAME: Unique name of the meter. (It shouldn't be used again in the file!)
-
-ACTION: What should happen when the user clicks on the icon.
-
-ICON: Standard icon location. (Valid file types: png, jpg, bmp, gif, tif, ico)
-
-ICON HOVER: Hover icon location.
-
-- After editing the skin, right click on it and choose "Refresh" for the modifications to take action!
-- To edit the skin's settings, right click on it and choose "Settings..."!
-- You can find some preset icons located in "Quantum Dock\@Resources\Images"!
+- Add apps from the dock: right-click > "Add app..." and pick a program or shortcut.
+- Icons are taken from the programs themselves (no image files needed).
+- Icons magnify under the cursor, show their names, and bounce when launched.
+- A dot appears under apps that are running.
+- The dock snaps to any screen edge and can auto-hide.
+- Rounded, translucent background with gradient and border.
 
 
-- Some examples of [ACTION] :
+>>> Adding and removing apps
 
-To open a webpage : ["https://www.google.com"]
+- Easiest: right-click the dock and choose "Add app...".
+- To remove, reorder or rename apps: right-click > "Edit app list".
+  This opens @Resources\Apps.ini. Save it, then right-click the dock > "Refresh".
 
-To start an application : ["C:\Program Files\Blender Foundation\Blender 3.0\blender-launcher.exe"]
+Each item in Apps.ini looks like this:
 
-Start windows settings : ["ms-settings:home"]  (for more info: https://forum.rainmeter.net/viewtopic.php?t=22613)
+[Chrome]
+Name=Google Chrome
+Path=%PROGRAMFILES%\Google\Chrome\Application\chrome.exe
+Icon=#@#Images\Internet\chrome.png      (optional)
+Args=--incognito                          (optional)
+Process=chrome.exe                        (optional)
 
-Control Panel: ["Control"]
+- [Chrome]: any unique name.
+- Name: label shown when hovering.
+- Path: what to open - a program, shortcut, folder, website or shell command.
+- Icon: an image to use. Leave it out to use the program's own icon.
+  Websites and shell commands need an Icon. Valid types: png, jpg, bmp, gif, tif, ico.
+- Args: extra arguments for the program.
+- Process: process name for the "running" dot. Defaults to the program's file name.
+  Use Process=none to never show a dot for this item.
 
-This PC/ My Computer : [Shell:::{20D04FE0-3AEA-1069-A2D8-08002B30309D}]
+To add a divider between groups:
 
-Recycle Bin : [Shell:::{645FF040-5081-101B-9F08-00AA002F954E}]
+[Divider1]
+Type=Separator
 
-Downloads : [Shell:::{374DE290-123F-4565-9164-39C4925E467B}]
+Items appear on the dock in the order they are listed.
 
-Documents : [Shell:::{A8CDFF1C-4878-43be-B5FD-F8091C1C60D0}]
 
-Pictures : [Shell:::{3ADD1653-EB32-4cb0-BBD7-DFA0ABB5ACCA}]
+>>> Settings
 
-Music : [Shell:::{1CF1260C-4DD0-4ebb-811F-33C572699FDE}]
+Right-click the dock > "Settings...":
+- General: screen edge, icon size and gap, magnification, app names,
+  running dots, launch bounce, auto-hide and always-on-top.
+- Style: background colors, opacity, gradient, corner radius, border,
+  icon angle and padding.
+
+You can also edit @Resources\Variables.inc directly; each option is described there.
+
+
+>>> Examples of Path values
+
+Webpage : https://www.google.com
+Program : C:\Program Files\Blender Foundation\Blender 4.2\blender-launcher.exe
+Windows Settings : ms-settings:  (more: https://learn.microsoft.com/windows/uwp/launch-resume/launch-settings-app)
+Control Panel : Control
+This PC : Shell:::{20D04FE0-3AEA-1069-A2D8-08002B30309D}
+Recycle Bin : Shell:::{645FF040-5081-101B-9F08-00AA002F954E}
+Downloads : Shell:::{374DE290-123F-4565-9164-39C4925E467B}
+Documents : Shell:::{A8CDFF1C-4878-43be-B5FD-F8091C1C60D0}
+Pictures : Shell:::{3ADD1653-EB32-4cb0-BBD7-DFA0ABB5ACCA}
+Music : Shell:::{1CF1260C-4DD0-4ebb-811F-33C572699FDE}
 
 For more codes visit: https://docs.rainmeter.net/tips/launching-windows-special-folders/
+
+Preset icons (60+) are in "Quantum Dock 2\@Resources\Images".
+The *_hover.png files are from v1 and are no longer needed.
 
 
 =======================================
