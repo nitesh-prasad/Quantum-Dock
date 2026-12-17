@@ -31,7 +31,7 @@ Best dock/launcher skin for Rainmeter. Lightweight with modern design. Highly cu
 - **Running indicators**: a dot under apps that are open
 - **Snap to any screen edge** (bottom, top, left, right) with optional **auto-hide**
 - **Rounded, translucent background** with gradient and border
-- **One simple app list** (`@Resources\Apps.ini`) instead of hand-written skin code
+- **One simple app list** instead of hand-written skin code, kept safe across upgrades
 - **Visual app manager**: reorder, rename and remove apps and change their icons in a window
 
 ### Also
@@ -44,7 +44,7 @@ Best dock/launcher skin for Rainmeter. Lightweight with modern design. Highly cu
 
 Right-click the dock and choose **Add app...** to add a program, or **Manage apps and icons...** to open the visual editor: drag apps to reorder them, rename or remove them, and change icons from a preset gallery or any image file.
 
-Prefer editing by hand? **Edit app list file** opens `@Resources\Apps.ini`. Each item looks like this:
+Prefer editing by hand? **Edit app list file** opens the list. It is stored in Rainmeter's settings folder (`%APPDATA%\Rainmeter\QuantumDock2-Apps.ini`), so installing a new version never replaces your apps; `@Resources\Apps.ini` is only the starting list for new installs. Each item looks like this:
 
 ```ini
 [Chrome]

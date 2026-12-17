@@ -1,13 +1,13 @@
 # Quantum Dock 2 - "Manage apps" window.
-# A visual editor for @Resources\Apps.ini: reorder, add, remove and rename apps and change their icons.
+# A visual editor for the dock's app list: reorder, add, remove and rename apps and change their icons.
 # Prints "saved" when the list was saved, so the dock knows to refresh.
-param()
+param([string]$AppsFile)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms
 
 $Resources = Split-Path -Parent $PSScriptRoot          # ...\@Resources
-$AppsFile  = Join-Path $Resources 'Apps.ini'
+if (-not $AppsFile) { $AppsFile = Join-Path $Resources 'Apps.ini' }
 $ImagesDir = Join-Path $Resources 'Images'
 $FallbackIcon = Join-Path $ImagesDir 'System\app.png'
 

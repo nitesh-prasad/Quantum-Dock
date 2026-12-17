@@ -1,7 +1,7 @@
 ﻿--[[
   Quantum Dock 2 - dock engine
   ---------------------------------------------------------------
-  * Reads the app list (@Resources\Apps.ini) and writes the dock's
+  * Reads the app list (#AppsFile#, in Rainmeter's settings folder) and writes the dock's
     meters/measures to @Resources\Generated\Dock.inc, refreshing the
     skin when that file changes.
   * Lays out the dock along a screen edge and animates it:
@@ -365,9 +365,37 @@ end
 -- ------------------------------------------------------------------
 -- Rainmeter entry points
 -- ------------------------------------------------------------------
+-- The app list lives in Rainmeter's settings folder (#AppsFile#), where installing a
+-- new version of the skin cannot overwrite it. On first run it is created from:
+--   1. the list a previous version kept in the skin, which the skin installer moves to
+--      Skins\@Backup\<skin>\ when upgrading, or else
+--   2. the skin's own @Resources\Apps.ini (the default list, or a list from before v2.1).
+function AppsFilePath()
+  if AppsFile then return AppsFile end
+  local target = SKIN:GetVariable('AppsFile')
+  local skinList = SKIN:GetVariable('@') .. 'Apps.ini'
+  if not target or target == '' then AppsFile = skinList; return AppsFile end
+  if readFile(target) then AppsFile = target; return AppsFile end
+
+  local backup = SKIN:GetVariable('SKINSPATH') .. '@Backup\\' .. SKIN:GetVariable('ROOTCONFIG') .. '\\@Resources\\Apps.ini'
+  local data = readFile(backup) or readFile(skinList)
+  if data then
+    local fh = io.open(target, 'wb')
+    if fh then
+      fh:write(data)
+      fh:close()
+      AppsFile = target
+      return AppsFile
+    end
+    print('Quantum Dock 2: could not create ' .. target .. ', using the list inside the skin')
+  end
+  AppsFile = skinList
+  return AppsFile
+end
+
 function Initialize()
   readConfig()
-  Items = parseApps(SKIN:GetVariable('@') .. 'Apps.ini')
+  Items = parseApps(AppsFilePath())
   computeGeometry()
   State.needRefresh = syncInclude()
   State.f = Geo.Lb / 2
@@ -611,7 +639,7 @@ function AddApp()
   local proc = target and target:lower():match('%.exe$') and basename(target) or nil
   if proc then o[#o + 1] = 'Process=' .. proc end
 
-  local appsPath = SKIN:GetVariable('@') .. 'Apps.ini'
+  local appsPath = AppsFilePath()
   local existing = readFile(appsPath) or ''
   if existing:sub(1, 2) == '\255\254' then
     -- The list was saved as UTF-16 ("Unicode"); keep that encoding.

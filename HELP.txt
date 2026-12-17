@@ -37,10 +37,15 @@
 - To reorder, rename or remove apps, or change their icons: right-click the dock >
   "Manage apps and icons...". Drag apps to reorder them, pick an icon from the
   preset gallery or any image file, then click "Save and update dock".
-- Prefer editing by hand? Right-click > "Edit app list file" opens @Resources\Apps.ini.
-  Save it, then right-click the dock > "Refresh".
+- Prefer editing by hand? Right-click > "Edit app list file". Save it, then
+  right-click the dock > "Refresh".
 
-Each item in Apps.ini looks like this:
+Your app list is stored in Rainmeter's settings folder:
+  %APPDATA%\Rainmeter\QuantumDock2-Apps.ini
+so installing a new version of the dock never replaces it.
+@Resources\Apps.ini is only the starting list used the first time.
+
+Each item in the app list looks like this:
 
 [Chrome]
 Name=Google Chrome
