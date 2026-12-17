@@ -68,6 +68,9 @@ Items appear on the dock in the order they are listed.
 Right-click the dock > "Settings...":
 - General: screen edge, icon size and gap, magnification, app names,
   running dots, launch bounce, auto-hide and always-on-top.
+  With "Snap to edge" off you can drag the dock anywhere. Position then only
+  picks vertical or horizontal; labels and magnified icons always open towards
+  the middle of the screen.
 - Style: background colors, opacity, gradient, corner radius, border,
   icon angle and padding.
 

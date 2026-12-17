@@ -199,16 +199,24 @@ local function readConfig()
   Cfg.radius = math.max(0, num('CornerRadius', 18))
   Cfg.borderOpacity = clamp(num('BorderOpacity', 50), 0, 255)
   Cfg.pad = { top = num('PadTop', 10), right = num('PadRight', 14), bottom = num('PadBottom', 10), left = num('PadLeft', 14) }
+  ApplyEdge(edge)
+end
 
+-- Sets the side the dock hugs. Without snapping this can change at runtime,
+-- following where the dock has been dragged.
+function ApplyEdge(edge)
+  Cfg.edge = edge
   local p = Cfg.pad
   if Cfg.horizontal then
     Cfg.padStart, Cfg.padEnd = p.left, p.right
     Cfg.padEdge = (edge == 'bottom') and p.bottom or p.top
     Cfg.padFar = (edge == 'bottom') and p.top or p.bottom
+    Cfg.padCrossMax = math.max(p.top, p.bottom)
   else
     Cfg.padStart, Cfg.padEnd = p.top, p.bottom
     Cfg.padEdge = (edge == 'left') and p.left or p.right
     Cfg.padFar = (edge == 'left') and p.right or p.left
+    Cfg.padCrossMax = math.max(p.left, p.right)
   end
 end
 
@@ -233,7 +241,7 @@ local function computeGeometry()
     Geo.Xm = math.max(growth, 18)
   end
   Geo.mainLen = Geo.Lb + Cfg.padStart + Cfg.padEnd + 2 * Geo.Xm
-  Geo.cross = Cfg.EM + math.max(Geo.T, Cfg.padEdge + S * Cfg.M + S * 0.45) + Geo.labelSpace + 4
+  Geo.cross = Cfg.EM + math.max(Geo.T, Cfg.padCrossMax + S * Cfg.M + S * 0.45) + Geo.labelSpace + 4
   Geo.cross = math.ceil(Geo.cross)
   Geo.origin = Geo.Xm + Cfg.padStart                -- canvas main coordinate of base-local 0
   if Cfg.horizontal then
@@ -393,6 +401,9 @@ function Start()
   if Cfg.autoPos then
     SKIN:Bang('!Draggable', '0')
     PlaceWindow()
+  else
+    SKIN:Bang('!Draggable', '1')
+    CheckSide(true)
   end
 
   Update()
@@ -417,9 +428,58 @@ function PlaceWindow()
   SKIN:Bang('!Move', tostring(round(x)), tostring(round(y)))
 end
 
--- Called every skin update (once a second): running indicators and late icons.
+-- Work area of the monitor containing a point (falls back to the skin's own monitor).
+local function workAreaAt(px, py)
+  for n = 1, 16 do
+    local x = tonumber(SKIN:ReplaceVariables('#WORKAREAX@' .. n .. '#'))
+    local y = tonumber(SKIN:ReplaceVariables('#WORKAREAY@' .. n .. '#'))
+    local w = tonumber(SKIN:ReplaceVariables('#WORKAREAWIDTH@' .. n .. '#'))
+    local h = tonumber(SKIN:ReplaceVariables('#WORKAREAHEIGHT@' .. n .. '#'))
+    if not (x and y and w and h) then break end
+    if px >= x and px < x + w and py >= y and py < y + h then return x, y, w, h end
+  end
+  return tonumber(SKIN:ReplaceVariables('#WORKAREAX#')) or 0, tonumber(SKIN:ReplaceVariables('#WORKAREAY#')) or 0,
+    tonumber(SKIN:ReplaceVariables('#WORKAREAWIDTH#')) or 1920, tonumber(SKIN:ReplaceVariables('#WORKAREAHEIGHT#')) or 1080
+end
+
+local function baseBarRect()
+  return toCanvas(Geo.origin - Cfg.padStart, Geo.Lb + Cfg.padStart + Cfg.padEnd, Cfg.EM, Geo.T)
+end
+
+-- Without snapping, the dock opens labels and magnifies towards the middle of the
+-- screen: a vertical dock on the right half behaves as a Right dock, and so on.
+-- Only checked once the dock has stopped moving, so it never fights a drag.
+function CheckSide(force)
+  if Cfg.autoPos then return end
+  local wx = tonumber(SKIN:ReplaceVariables('#CURRENTCONFIGX#'))
+  local wy = tonumber(SKIN:ReplaceVariables('#CURRENTCONFIGY#'))
+  if not (wx and wy) then return end
+  local moved = (wx ~= State.lastWX or wy ~= State.lastWY)
+  State.lastWX, State.lastWY = wx, wy
+  if moved and not force then return end
+
+  local bx, by, bw, bh = baseBarRect()
+  local cx, cy = wx + bx + bw / 2, wy + by + bh / 2
+  local ax, ay, aw, ah = workAreaAt(cx, cy)
+  local want
+  if Cfg.horizontal then want = (cy < ay + ah / 2) and 'top' or 'bottom'
+  else want = (cx < ax + aw / 2) and 'left' or 'right' end
+  if want == Cfg.edge then return end
+
+  -- Flip sides, moving the window so the bar itself stays where it is on screen.
+  ApplyEdge(want)
+  local nx, ny = baseBarRect()
+  local nwx, nwy = round(wx + bx - nx), round(wy + by - ny)
+  SKIN:Bang('!Move', tostring(nwx), tostring(nwy))
+  State.lastWX, State.lastWY = nwx, nwy
+  State.labelFor = nil
+  if not State.running then Layout() end
+end
+
+-- Called every skin update (once a second): running indicators, late icons, dock side.
 function Update()
   if State.needRefresh or not Meters.bg then return 0 end
+  CheckSide(false)
   local changed = false
   for i, it in ipairs(Items) do
     if it.runMeasure then
@@ -619,7 +679,9 @@ function Tick()
     end
   end
 
+  State.labelSettling = false
   Layout()
+  if State.labelSettling then settled = false end
 
   if settled then
     State.running = false
@@ -735,10 +797,17 @@ function Layout()
     local it = Items[labelItem.i]
     if State.labelFor ~= labelItem.i then
       State.labelFor = labelItem.i
+      Meters.label:Show()
       SKIN:Bang('!SetOption', 'Label', 'Text', it.name)
-      SKIN:Bang('!UpdateMeter', 'Label')
     end
+    -- Measure the text only after the meter is visible and updated; a hidden meter
+    -- reports a stale size. Keep animating until the measured size stops changing.
+    SKIN:Bang('!UpdateMeter', 'Label')
     local tw, th = Meters.label:GetW(), Meters.label:GetH()
+    if tw ~= State.labelW or th ~= State.labelH then
+      State.labelW, State.labelH = tw, th
+      State.labelSettling = true
+    end
     local lw, lh = tw + LABEL_PAD_X * 2, th + LABEL_PAD_Y * 2
     local mainL, crossL = lw, lh
     if not Cfg.horizontal then mainL, crossL = lh, lw end
@@ -751,6 +820,7 @@ function Layout()
     Meters.label:SetX(round(lx + LABEL_PAD_X)); Meters.label:SetY(round(ly + LABEL_PAD_Y))
     Meters.label:Show()
   else
+    State.labelFor = nil
     Meters.label:Hide()
     SKIN:Bang('!HideMeter', 'LabelBg')
   end
