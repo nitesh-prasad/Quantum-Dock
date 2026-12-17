@@ -14,7 +14,7 @@ Best dock/launcher skin for Rainmeter. Lightweight with modern design. Highly cu
 
 ## Download
 
-**Quantum Dock 2 (latest):** download `Quantum.Dock.2_v2.0.rmskin` from the [Releases page](https://github.com/nitesh-prasad/Quantum-Dock/releases/latest) and double-click it to install.
+**Quantum Dock 2 (latest):** download the `.rmskin` file from the [Releases page](https://github.com/nitesh-prasad/Quantum-Dock/releases/latest) and double-click it to install.
 
 [![Download](https://img.shields.io/badge/Free-DOWNLOAD-brightgreen?style=for-the-badge&logo=gumroad)](https://niteshprasad.gumroad.com/l/quantum-dock)
 
