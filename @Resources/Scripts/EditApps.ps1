@@ -270,6 +270,22 @@ function New-QDAppFromFile([string]$file) {
       <Setter Property="Background" Value="{StaticResource Accent}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
+    <Style x:Key="Danger" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="#B23A48"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#CC4655"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style TargetType="TextBox">
       <Setter Property="Foreground" Value="#F2F0F7"/>
       <Setter Property="Background" Value="{StaticResource Field}"/>
@@ -318,7 +334,7 @@ function New-QDAppFromFile([string]$file) {
         <Button x:Name="BtnDivider" Content="+ Divider" Margin="0,0,6,6"/>
         <Button x:Name="BtnUp" Content="&#xE70E;" FontFamily="Segoe MDL2 Assets" ToolTip="Move up" Margin="0,0,6,6"/>
         <Button x:Name="BtnDown" Content="&#xE70D;" FontFamily="Segoe MDL2 Assets" ToolTip="Move down" Margin="0,0,6,6"/>
-        <Button x:Name="BtnRemove" Content="Remove" Margin="0,0,6,6"/>
+        <Button x:Name="BtnRemove" Content="Remove" Style="{StaticResource Danger}" Margin="0,0,6,6"/>
       </WrapPanel>
       <ListBox x:Name="List" Background="#26222F" BorderBrush="{StaticResource Line}" BorderThickness="1"
                Foreground="#F2F0F7" AllowDrop="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Padding="4">
