@@ -34,8 +34,11 @@
 >>> Adding and removing apps
 
 - Easiest: right-click the dock and choose "Add app...".
-- To remove, reorder or rename apps: right-click > "Edit app list".
-  This opens @Resources\Apps.ini. Save it, then right-click the dock > "Refresh".
+- To reorder, rename or remove apps, or change their icons: right-click the dock >
+  "Manage apps and icons...". Drag apps to reorder them, pick an icon from the
+  preset gallery or any image file, then click "Save and update dock".
+- Prefer editing by hand? Right-click > "Edit app list file" opens @Resources\Apps.ini.
+  Save it, then right-click the dock > "Refresh".
 
 Each item in Apps.ini looks like this:
 

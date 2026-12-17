@@ -109,8 +109,8 @@ Y=(#PanelH#-60)
 FontSize=9
 FontFace=Segoe UI
 FontColor=#Muted#
-Text=Edit app list
-LeftMouseUpAction=["#@#Apps.ini"]
+Text=Manage apps
+LeftMouseUpAction=[!CommandMeasure MeasureEditApps "Run" "#ROOTCONFIG#"]
 
 [MeterStringCredits]
 Meter=String

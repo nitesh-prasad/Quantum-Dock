@@ -32,6 +32,7 @@ Best dock/launcher skin for Rainmeter. Lightweight with modern design. Highly cu
 - **Snap to any screen edge** (bottom, top, left, right) with optional **auto-hide**
 - **Rounded, translucent background** with gradient and border
 - **One simple app list** (`@Resources\Apps.ini`) instead of hand-written skin code
+- **Visual app manager**: reorder, rename and remove apps and change their icons in a window
 
 ### Also
 - Customize icon size, gaps, padding and icon angle
@@ -41,7 +42,9 @@ Best dock/launcher skin for Rainmeter. Lightweight with modern design. Highly cu
 
 ## Adding and editing apps
 
-Right-click the dock and choose **Add app...**, or **Edit app list** to open `@Resources\Apps.ini`. Each item looks like this:
+Right-click the dock and choose **Add app...** to add a program, or **Manage apps and icons...** to open the visual editor: drag apps to reorder them, rename or remove them, and change icons from a preset gallery or any image file.
+
+Prefer editing by hand? **Edit app list file** opens `@Resources\Apps.ini`. Each item looks like this:
 
 ```ini
 [Chrome]

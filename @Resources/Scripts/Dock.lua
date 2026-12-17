@@ -633,6 +633,13 @@ function AddApp()
   SKIN:Bang('!Refresh')
 end
 
+-- The "Manage apps" window prints "saved" when the list was changed.
+function AppsEdited()
+  local m = SKIN:GetMeasure('MeasureEditApps')
+  local out = m and m:GetStringValue() or ''
+  if out:find('saved', 1, true) then SKIN:Bang('!Refresh') end
+end
+
 -- ------------------------------------------------------------------
 -- Animation + layout
 -- ------------------------------------------------------------------
