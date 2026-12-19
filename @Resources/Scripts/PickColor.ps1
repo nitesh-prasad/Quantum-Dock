@@ -1,11 +1,17 @@
 # Quantum Dock 2 - colour picker for the Style settings, in the skin's dark look.
 # Shows the colour in <Var> of <File> (an "r,g,b" value), lets the user change it with a
-# saturation/brightness square, a hue bar, RGB or hex fields, or a preset, and on Save writes
-# it back as "r,g,b". Prints "saved" when it did.
+# saturation/brightness square, a hue bar, RGB or hex fields, a preset, or the eyedropper
+# (any pixel on screen), and on Save writes it back as "r,g,b". Prints "saved" when it did.
 param([Parameter(Mandatory = $true)][string]$Var, [Parameter(Mandatory = $true)][string]$File, [string]$Title = 'Color')
 
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
+Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml, System.Windows.Forms, System.Drawing
+# Real pixels (not scaled ones) for the eyedropper's screenshot; also keeps the window sharp.
+Add-Type -Namespace QD -Name Native -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr o);
+'@
+[void][QD.Native]::SetProcessDPIAware()
 $Resources = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'WindowTheme.ps1')
 
@@ -27,7 +33,7 @@ function ConvertTo-Rgb([double]$h, [double]$s, [double]$v) {
     @([int][Math]::Round(($r + $m0) * 255), [int][Math]::Round(($g + $m0) * 255), [int][Math]::Round(($b + $m0) * 255))
 }
 function ConvertTo-Hsv([int]$r, [int]$g, [int]$b) {
-    $rf = $r / 255; $gf = $g / 255; $bf = $b / 255
+    $rf = $r / 255.0; $gf = $g / 255.0; $bf = $b / 255.0
     $max = [Math]::Max($rf, [Math]::Max($gf, $bf)); $min = [Math]::Min($rf, [Math]::Min($gf, $bf)); $d = $max - $min
     $h = 0
     if ($d -gt 0) {
@@ -176,6 +182,12 @@ function New-Brush([int]$r, [int]$g, [int]$b) { New-Object System.Windows.Media.
         <DockPanel Margin="0,0,0,6"><TextBlock Text="Green" Style="{StaticResource Label}"/><TextBox x:Name="G"/></DockPanel>
         <DockPanel Margin="0,0,0,6"><TextBlock Text="Blue" Style="{StaticResource Label}"/><TextBox x:Name="B"/></DockPanel>
         <DockPanel><TextBlock Text="Hex" Style="{StaticResource Label}"/><TextBox x:Name="Hex"/></DockPanel>
+        <Button x:Name="BtnDrop" Margin="0,12,0,0" Padding="8,6" ToolTip="Pick a color from any window or the desktop (Esc cancels)">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xEF3C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <TextBlock Text="Pick from screen" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
       </StackPanel>
     </StackPanel>
 
@@ -194,7 +206,7 @@ $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader
 Set-QDWindowTheme $window $Resources
 $window.Title = "Quantum Dock 2 - $Title"
 $ui = @{}
-foreach ($n in 'Heading', 'SV', 'SVHue', 'SVThumb', 'Hue', 'HueThumb', 'NewSwatch', 'OldSwatch', 'R', 'G', 'B', 'Hex', 'Presets', 'BtnSave', 'BtnCancel') { $ui[$n] = $window.FindName($n) }
+foreach ($n in 'Heading', 'SV', 'SVHue', 'SVThumb', 'Hue', 'HueThumb', 'NewSwatch', 'OldSwatch', 'R', 'G', 'B', 'Hex', 'BtnDrop', 'Presets', 'BtnSave', 'BtnCancel') { $ui[$n] = $window.FindName($n) }
 $ui.Heading.Text = $Title
 $ui.OldSwatch.Background = New-Brush $start[0] $start[1] $start[2]
 
@@ -233,9 +245,10 @@ function Set-QDHsv([double]$h, [double]$s, [double]$v) {
     Show-QDColor
 }
 
-# Square and hue bar: click or drag.
-function Update-QDSV($e) { $p = $e.GetPosition($ui.SV); Set-QDHsv $script:hsv[0] ([Math]::Min(1, [Math]::Max(0, $p.X / 220))) ([Math]::Min(1, [Math]::Max(0, 1 - $p.Y / 220))) }
-function Update-QDHue($e) { $p = $e.GetPosition($ui.Hue); Set-QDHsv ([Math]::Min(359.9, [Math]::Max(0, $p.Y / 220 * 360))) $script:hsv[1] $script:hsv[2] }
+# Square and hue bar: click or drag. (Math::Min/Max get decimal numbers on purpose: given a
+# whole number first, PowerShell picks the whole-number version and rounds the position.)
+function Update-QDSV($e) { $p = $e.GetPosition($ui.SV); Set-QDHsv $script:hsv[0] ([Math]::Min(1.0, [Math]::Max(0.0, $p.X / 220.0))) ([Math]::Min(1.0, [Math]::Max(0.0, 1.0 - $p.Y / 220.0))) }
+function Update-QDHue($e) { $p = $e.GetPosition($ui.Hue); Set-QDHsv ([Math]::Min(359.9, [Math]::Max(0.0, $p.Y / 220.0 * 360.0))) $script:hsv[1] $script:hsv[2] }
 $ui.SV.Add_MouseLeftButtonDown({ param($s, $e) [void]$ui.SV.CaptureMouse(); Update-QDSV $e })
 $ui.SV.Add_MouseMove({ param($s, $e) if ($ui.SV.IsMouseCaptured) { Update-QDSV $e } })
 $ui.SV.Add_MouseLeftButtonUp({ $ui.SV.ReleaseMouseCapture() })
@@ -268,6 +281,99 @@ foreach ($p in $presets) {
     $btn.Add_Click({ param($s) Set-QDRgb $s.Tag[0] $s.Tag[1] $s.Tag[2] })
     [void]$ui.Presets.Children.Add($btn)
 }
+
+# ---------------------------------------------------------------------------
+# Eyedropper: a still picture of all screens with a crosshair and a magnifier; click a pixel
+# to take its color, Esc or right-click to cancel. Returns a System.Drawing.Color or $null.
+# ---------------------------------------------------------------------------
+function Get-QDScreenColor {
+    $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
+    $shot = New-Object System.Drawing.Bitmap $vs.Width, $vs.Height
+    $g = [System.Drawing.Graphics]::FromImage($shot); $g.CopyFromScreen($vs.Left, $vs.Top, 0, 0, $vs.Size); $g.Dispose()
+    $hb = $shot.GetHbitmap()
+    $src = [System.Windows.Interop.Imaging]::CreateBitmapSourceFromHBitmap($hb, [IntPtr]::Zero, [System.Windows.Int32Rect]::Empty, [System.Windows.Media.Imaging.BitmapSizeOptions]::FromEmptyOptions())
+    [void][QD.Native]::DeleteObject($hb)
+
+    [xml]$ox = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" Cursor="Cross" Background="Black">
+  <Grid>
+    <Image x:Name="Shot" Stretch="Fill"/>
+    <Canvas IsHitTestVisible="False">
+      <Border x:Name="Loupe" Width="134" CornerRadius="8" Background="#1F1C27" BorderBrush="#433D52" BorderThickness="1" Padding="6">
+        <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.6"/></Border.Effect>
+        <StackPanel>
+          <Grid Width="121" Height="121" ClipToBounds="True">
+            <Image x:Name="Zoom" Width="121" Height="121" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+            <Rectangle Width="13" Height="13" Stroke="White" StrokeThickness="1.5"/>
+            <Rectangle Width="15" Height="15" Stroke="Black" StrokeThickness="1" Opacity="0.6"/>
+          </Grid>
+          <DockPanel Margin="0,6,0,0">
+            <Border x:Name="Chip" Width="16" Height="16" CornerRadius="3" BorderBrush="#433D52" BorderThickness="1" Margin="0,0,6,0"/>
+            <TextBlock x:Name="HexText" Foreground="#F2F0F7" FontFamily="Segoe UI" FontSize="13" VerticalAlignment="Center"/>
+          </DockPanel>
+        </StackPanel>
+      </Border>
+    </Canvas>
+  </Grid>
+</Window>
+'@
+    $ov = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $ox))
+    $ov.Left = [System.Windows.SystemParameters]::VirtualScreenLeft; $ov.Top = [System.Windows.SystemParameters]::VirtualScreenTop
+    $ov.Width = [System.Windows.SystemParameters]::VirtualScreenWidth; $ov.Height = [System.Windows.SystemParameters]::VirtualScreenHeight
+    $o = @{ Shot = $ov.FindName('Shot'); Loupe = $ov.FindName('Loupe'); Zoom = $ov.FindName('Zoom'); Chip = $ov.FindName('Chip'); HexText = $ov.FindName('HexText') }
+    $o.Shot.Source = $src
+    $script:dropColor = $null
+    $script:dropPx = $null
+
+    # Screen pixel under the mouse (the picture fills the overlay, whatever the display scale).
+    $toPixel = {
+        param($e)
+        $pt = $e.GetPosition($ov)
+        $x = [int][Math]::Floor($pt.X / $ov.ActualWidth * $shot.Width); $y = [int][Math]::Floor($pt.Y / $ov.ActualHeight * $shot.Height)
+        @([Math]::Min($shot.Width - 1, [Math]::Max(0, $x)), [Math]::Min($shot.Height - 1, [Math]::Max(0, $y)), $pt)
+    }
+    $ov.Add_MouseMove({
+        param($sender, $e)
+        $x, $y, $pt = & $toPixel $e
+        $script:dropPx = @($x, $y)
+        # 11 x 11 pixels around the cursor, kept inside the picture.
+        $cx = [Math]::Min($shot.Width - 6, [Math]::Max(5, $x)); $cy = [Math]::Min($shot.Height - 6, [Math]::Max(5, $y))
+        $o.Zoom.Source = New-Object System.Windows.Media.Imaging.CroppedBitmap $src, (New-Object System.Windows.Int32Rect ($cx - 5), ($cy - 5), 11, 11)
+        $c = $shot.GetPixel($x, $y)
+        $o.Chip.Background = New-Brush $c.R $c.G $c.B
+        $o.HexText.Text = '#{0:X2}{1:X2}{2:X2}   {0},{1},{2}' -f $c.R, $c.G, $c.B
+        # Beside the cursor, flipped near the right and bottom edges.
+        $lx = $pt.X + 22; $ly = $pt.Y + 22
+        if ($lx + 140 -gt $ov.ActualWidth) { $lx = $pt.X - 156 }
+        if ($ly + 160 -gt $ov.ActualHeight) { $ly = $pt.Y - 176 }
+        [System.Windows.Controls.Canvas]::SetLeft($o.Loupe, $lx); [System.Windows.Controls.Canvas]::SetTop($o.Loupe, $ly)
+    })
+    $ov.Add_MouseLeftButtonUp({
+        param($sender, $e)
+        $x, $y, $pt = & $toPixel $e
+        $script:dropColor = $shot.GetPixel($x, $y)
+        $ov.Close()
+    })
+    $ov.Add_MouseRightButtonUp({ $ov.Close() })
+    $ov.Add_KeyDown({ param($sender, $e) if ($e.Key -eq 'Escape') { $ov.Close() } })
+    $ov.Add_ContentRendered({ $ov.Activate(); [void]$ov.Focus() })
+    [void]$ov.ShowDialog()
+    $shot.Dispose()
+    return $script:dropColor
+}
+
+$ui.BtnDrop.Add_Click({
+    # Step out of the way (off screen, so the dialog stays open) while the screens are captured.
+    $left = $window.Left
+    $window.Left = -32000
+    $window.Dispatcher.Invoke([Action] {}, [System.Windows.Threading.DispatcherPriority]::Render)
+    Start-Sleep -Milliseconds 200
+    $c = Get-QDScreenColor
+    $window.Left = $left
+    $window.Activate()
+    if ($c) { Set-QDRgb $c.R $c.G $c.B }
+})
 
 # Save: write "r,g,b" back into the setting, keeping the rest of the file as it was.
 $script:saved = $false
