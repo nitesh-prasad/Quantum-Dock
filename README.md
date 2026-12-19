@@ -24,7 +24,7 @@ Best dock/launcher skin for Rainmeter. Lightweight with modern design. Highly cu
 ## Features of Quantum Dock 2
 
 ### New in Quantum Dock 2
-- **Add apps in two clicks**: right-click the dock > *Add app...* and pick a program or shortcut
+- **Add apps in two clicks**: right-click the dock > *Add app* and pick a program or shortcut
 - **Real app icons**: taken straight from each program, so no image files are needed
 - **Magnification**: icons grow smoothly under the cursor
 - **App names on hover** and a **bounce on launch**
@@ -39,13 +39,13 @@ Best dock/launcher skin for Rainmeter. Lightweight with modern design. Highly cu
 - Customize icon size, gaps, padding and icon angle
 - Gradient/solid/transparent background with custom colors and opacity
 - 60+ preloaded icons
-- Settings panel: right-click the dock > *Settings...*
+- Settings panel: right-click the dock > *Settings*
 
 ## Adding and editing apps
 
-Right-click the dock and choose **Add app...** to add a program or shortcut (the dock keeps what a shortcut points to, so deleting the shortcut later does not affect the dock), or **Manage apps and icons...** to open the visual editor: drag apps to reorder them, rename or remove them, and change icons from a preset gallery or any image file.
+Right-click the dock and choose **Add app** to add a program or shortcut (the dock keeps what a shortcut points to, so deleting the shortcut later does not affect the dock), or **Manage apps** to open the visual editor: drag apps to reorder them, rename or remove them, and change icons from a preset gallery or any image file.
 
-Prefer editing by hand? **Edit app list file** opens the list. It is stored in Rainmeter's settings folder (`%APPDATA%\Rainmeter\QuantumDock2-Apps.ini`), so installing a new version never replaces your apps; `@Resources\Apps.ini` is only the starting list for new installs. Each item looks like this:
+Prefer editing by hand? **Edit list** opens the list. It is stored in Rainmeter's settings folder (`%APPDATA%\Rainmeter\QuantumDock2-Apps.ini`), so installing a new version never replaces your apps; `@Resources\Apps.ini` is only the starting list for new installs. Each item looks like this:
 
 ```ini
 [Chrome]

@@ -99,7 +99,7 @@ FontSize=10
 FontFace=Segoe UI
 SolidColor=#Accent#
 Padding=10,4,10,4
-Text=+ Add app...
+Text=+ Add app
 LeftMouseUpAction=[!CommandMeasure MeasureAddApp "Run" "#ROOTCONFIG#"]
 
 [MeterStringEditList]

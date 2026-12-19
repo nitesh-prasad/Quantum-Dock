@@ -1,4 +1,4 @@
-# Quantum Dock 2 - "Add app..." file picker.
+# Quantum Dock 2 - "Add app" file picker.
 # Prints four lines for Dock.lua:
 #   1. what the dock should open: for a shortcut, the program it points to (see Shortcut.ps1),
 #      so deleting the shortcut later does not break the dock

@@ -23,7 +23,7 @@
 
 >>> What's new in Quantum Dock 2
 
-- Add apps from the dock: right-click > "Add app..." and pick a program or shortcut.
+- Add apps from the dock: right-click > "Add app" and pick a program or shortcut.
 - Icons are taken from the programs themselves (no image files needed).
 - Icons magnify under the cursor, show their names, and bounce when launched.
 - A dot appears under apps that are running.
@@ -34,13 +34,13 @@
 
 >>> Adding and removing apps
 
-- Easiest: right-click the dock and choose "Add app...". If you pick a shortcut (for
+- Easiest: right-click the dock and choose "Add app". If you pick a shortcut (for
   example one on the desktop), the dock opens what it points to, so deleting the
   shortcut later does not remove the app from the dock.
 - To reorder, rename or remove apps, or change their icons: right-click the dock >
-  "Manage apps and icons...". Drag apps to reorder them, pick an icon from the
+  "Manage apps". Drag apps to reorder them, pick an icon from the
   preset gallery or any image file, then click "Save and update dock".
-- Prefer editing by hand? Right-click > "Edit app list file". Save it, then
+- Prefer editing by hand? Right-click > "Edit list". Save it, then
   right-click the dock > "Refresh".
 
 Your app list is stored in Rainmeter's settings folder:
@@ -101,7 +101,7 @@ pause, or scroll the mouse wheel over it for the next or previous song.
 
 >>> Settings
 
-Right-click the dock > "Settings...":
+Right-click the dock > "Settings":
 - General: screen edge, icon size and gap, magnification, app names,
   running dots, launch bounce, auto-hide, always-on-top and now playing.
   With "Snap to edge" off you can drag the dock anywhere. Position then only
