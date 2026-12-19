@@ -251,8 +251,8 @@ local function npGeometry()
     titlePt = math.max(7, round(S * 0.25)),
     artistPt = math.max(6, round(S * 0.2)),
     glyphPt = math.max(6, round(S * 0.26)),
-    amp = math.max(1.5, S * 0.07),               -- wave height
-    wave = math.max(14, S * 0.6),                -- wavelength
+    amp = math.max(1.2, S * 0.056),              -- wave height
+    wave = math.max(10, S * 0.42),               -- wavelength
   }
   K.len = S + K.gapArt + K.textW + K.gapCtl + 2 * K.chev + K.play
   Geo.np = K
