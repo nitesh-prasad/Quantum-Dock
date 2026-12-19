@@ -90,8 +90,6 @@ For more codes visit: <https://docs.rainmeter.net/tips/launching-windows-special
 ### Credits
 Special thanks to Baleg00 for [Material Taskbar](https://www.deviantart.com/baleg00/art/Material-Taskbar-1-0-675421086)
 
-Special thanks to @Kaelri for [RainRGB](https://github.com/Kaelri/Enigma/tree/master/Skins/Enigma/@Resources/Addons/RainRGB)
-
 
 ## 📷 Screenshots
 
