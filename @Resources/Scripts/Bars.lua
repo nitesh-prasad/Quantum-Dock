@@ -41,7 +41,7 @@ local function draw()
     -- A dot at rest, up to the full height at full loudness.
     local len = math.max(0.5, (B.h - bw) * B.lv[i])
     SKIN:Bang('!SetOption', 'Bars', i == 1 and 'Shape' or ('Shape' .. i), string.format(
-      'Line %.2f,%.2f,%.2f,%.2f | StrokeWidth %.2f | Stroke Color %s,200 | StrokeStartCap Round | StrokeEndCap Round',
+      'Line %.2f,%.2f,%.2f,%.2f | StrokeWidth %.2f | Stroke Color %s,180 | StrokeStartCap Round | StrokeEndCap Round',
       x, cy - len / 2, x, cy + len / 2, bw, B.color))
   end
   SKIN:Bang('!UpdateMeter', '*')
