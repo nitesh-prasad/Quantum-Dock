@@ -1,0 +1,195 @@
+﻿<#
+  Quantum Dock 2 - "Now playing" helper.
+
+  Runs hidden in the background while Now playing is turned on. It reads the song that
+  Windows shows in its media controls (Spotify, browsers, Apple Music, VLC and most other
+  players) and writes it to <Dir>\state.txt for the dock to read:
+
+      title, artist, status (playing / paused / none), pos and dur (seconds),
+      prev and next (1 when the player allows that button),
+      t (time written, Unix seconds), art (album art PNG), color (album art tint r,g,b)
+
+  The dock asks for play/pause, next and previous by writing the word to <Dir>\cmd.txt.
+  The dock writes <Dir>\alive.txt every few seconds; when that stops (the dock was closed,
+  Now playing was turned off, or Rainmeter quit) this helper exits by itself.
+#>
+param([Parameter(Mandatory = $true)][string]$Dir)
+
+$ErrorActionPreference = 'Stop'
+New-Item -ItemType Directory -Force -Path $Dir | Out-Null
+
+# Only one helper at a time. A helper from before a skin refresh may still be closing, so wait a little.
+$mutex = New-Object System.Threading.Mutex($false, 'Local\QuantumDock2-NowPlaying')
+try { if (-not $mutex.WaitOne(4000)) { exit } } catch [System.Threading.AbandonedMutexException] { }
+
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+Add-Type -AssemblyName System.Drawing
+$null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
+$null = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
+
+$asTaskGeneric = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+    $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
+} | Select-Object -First 1
+
+function Wait-WinRT($op, [Type]$type) {
+    $task = $asTaskGeneric.MakeGenericMethod($type).Invoke($null, @($op))
+    if (-not $task.Wait(3000)) { return $null }
+    $task.Result
+}
+
+$asStreamForRead = [System.IO.WindowsRuntimeStreamExtensions].GetMethods() | Where-Object {
+    $_.Name -eq 'AsStreamForRead' -and $_.GetParameters().Count -eq 1
+} | Select-Object -First 1
+
+$mgrType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]
+$manager = Wait-WinRT ($mgrType::RequestAsync()) $mgrType
+$propsType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties]
+$streamType = [Windows.Storage.Streams.IRandomAccessStreamWithContentType]
+
+$statePath = Join-Path $Dir 'state.txt'
+$cmdPath = Join-Path $Dir 'cmd.txt'
+$alivePath = Join-Path $Dir 'alive.txt'
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+
+function Get-UnixTime { [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() }
+$inv = [Globalization.CultureInfo]::InvariantCulture
+
+function Get-Session {
+    $s = $manager.GetCurrentSession()
+    if ($s) { return $s }
+    # No "current" session: take any that is playing, then any at all.
+    $all = @($manager.GetSessions())
+    $playing = $all | Where-Object { $_.GetPlaybackInfo().PlaybackStatus -eq 'Playing' } | Select-Object -First 1
+    if ($playing) { return $playing }
+    $all | Select-Object -First 1
+}
+
+# Saves the album art as a square PNG and returns its path and a tint colour taken from it.
+$artCounter = 0
+function Save-Art($thumb) {
+    if (-not $thumb) { return $null }
+    $ras = Wait-WinRT ($thumb.OpenReadAsync()) $streamType
+    if (-not $ras) { return $null }
+    # Called through reflection: PowerShell loses the stream's type and cannot pick the overload itself.
+    $net = $asStreamForRead.Invoke($null, @($ras))
+    $mem = New-Object System.IO.MemoryStream
+    $net.CopyTo($mem); $net.Dispose()
+    if ($mem.Length -eq 0) { return $null }
+    $mem.Position = 0
+    $src = [System.Drawing.Image]::FromStream($mem)
+    try {
+        # Crop to the middle square (video thumbnails are wide), at most 256 px.
+        $side = [Math]::Min($src.Width, $src.Height)
+        $out = [Math]::Min($side, 256)
+        $sx = [int](($src.Width - $side) / 2); $sy = [int](($src.Height - $side) / 2)
+        $bmp = New-Object System.Drawing.Bitmap($out, $out)
+        $g = [System.Drawing.Graphics]::FromImage($bmp)
+        $g.InterpolationMode = 'HighQualityBicubic'
+        $g.DrawImage($src, (New-Object System.Drawing.Rectangle(0, 0, $out, $out)), (New-Object System.Drawing.Rectangle($sx, $sy, $side, $side)), 'Pixel')
+        $g.Dispose()
+
+        # Tint: average colour, weighted towards the most colourful pixels.
+        $small = New-Object System.Drawing.Bitmap($bmp, 16, 16)
+        $r = 0.0; $gr = 0.0; $b = 0.0; $wsum = 0.0
+        for ($y = 0; $y -lt 16; $y++) { for ($x = 0; $x -lt 16; $x++) {
+            $c = $small.GetPixel($x, $y)
+            $w = 0.05 + $c.GetSaturation() * $c.GetBrightness()
+            $r += $c.R * $w; $gr += $c.G * $w; $b += $c.B * $w; $wsum += $w
+        } }
+        $small.Dispose()
+        $color = '{0},{1},{2}' -f [int]($r / $wsum), [int]($gr / $wsum), [int]($b / $wsum)
+
+        # A new file name each time, so Rainmeter never shows a cached older picture.
+        $script:artCounter = ($script:artCounter + 1) % 4
+        $path = Join-Path $Dir ("art{0}.png" -f $script:artCounter)
+        $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+        $bmp.Dispose()
+        return @{ Path = $path; Color = $color }
+    } finally { $src.Dispose(); $mem.Dispose() }
+}
+
+$last = ''; $lastWrite = 0; $songKey = $null; $art = $null
+$nextPoll = [DateTime]::MinValue
+while ($true) {
+    $now = Get-Date
+
+    # The dock stopped saying it is alive: exit.
+    if (-not (Test-Path $alivePath) -or ($now - (Get-Item $alivePath).LastWriteTime).TotalSeconds -gt 20) { break }
+
+    # Commands from the dock.
+    $cmd = $null
+    if (Test-Path $cmdPath) {
+        try { $cmd = ([IO.File]::ReadAllText($cmdPath)).Trim(); Remove-Item $cmdPath -Force } catch { $cmd = $null }
+    }
+    if ($cmd) {
+        try {
+            $s = Get-Session
+            if ($s) {
+                $op = switch ($cmd) {
+                    'playpause' { $s.TryTogglePlayPauseAsync() }
+                    'next' { $s.TrySkipNextAsync() }
+                    'previous' { $s.TrySkipPreviousAsync() }
+                }
+                if ($op) { $null = Wait-WinRT $op ([bool]) }
+                Start-Sleep -Milliseconds 250
+            }
+        } catch { }
+        $nextPoll = [DateTime]::MinValue
+    }
+
+    if ($now -ge $nextPoll) {
+        $nextPoll = $now.AddSeconds(1)
+        $title = ''; $artist = ''; $status = 'none'; $pos = 0; $dur = 0; $canPrev = 1; $canNext = 1
+        try {
+            $s = Get-Session
+            if ($s) {
+                $info = $s.GetPlaybackInfo()
+                $canPrev = [int]$info.Controls.IsPreviousEnabled
+                $canNext = [int]$info.Controls.IsNextEnabled
+                $status = if ($info.PlaybackStatus -eq 'Playing') { 'playing' } elseif ($info.PlaybackStatus -eq 'Paused') { 'paused' } else { 'none' }
+                $props = Wait-WinRT ($s.TryGetMediaPropertiesAsync()) $propsType
+                if ($props) {
+                    $title = $props.Title; $artist = $props.Artist
+                    if (-not $artist) { $artist = $props.AlbumArtist }
+                    $key = "$title|$artist|$($props.AlbumTitle)"
+                    if ($key -ne $songKey) {
+                        $songKey = $key
+                        $art = $null
+                        try { $art = Save-Art $props.Thumbnail } catch { $art = $null }
+                    } elseif (-not $art -and $props.Thumbnail) {
+                        # Some players add the picture a moment after the song starts.
+                        try { $art = Save-Art $props.Thumbnail } catch { $art = $null }
+                    }
+                }
+                $tl = $s.GetTimelineProperties()
+                $dur = [Math]::Max(0, ($tl.EndTime - $tl.StartTime).TotalSeconds)
+                $pos = ($tl.Position - $tl.StartTime).TotalSeconds
+                if ($status -eq 'playing' -and $tl.LastUpdatedTime.Year -gt 2000) {
+                    $pos += ([DateTimeOffset]::Now - $tl.LastUpdatedTime).TotalSeconds
+                }
+                if ($dur -gt 0) { $pos = [Math]::Min([Math]::Max(0, $pos), $dur) } else { $pos = 0 }
+            }
+        } catch { $status = 'none' }
+        if (-not $title) { $status = 'none' }
+
+        $lines = @(
+            "status=$status"
+            "title=$($title -replace '[\r\n]', ' ')"
+            "artist=$($artist -replace '[\r\n]', ' ')"
+            "art=$(if ($art) { $art.Path })"
+            "color=$(if ($art) { $art.Color })"
+            [string]::Format($inv, 'dur={0:0}', $dur)
+            "prev=$canPrev"
+            "next=$canNext"
+        )
+        $body = $lines -join "`r`n"
+        $t = Get-UnixTime
+        # Write when something changed, and every few seconds anyway to keep the position exact.
+        if ($body -ne $last -or ($t - $lastWrite) -ge 4) {
+            $full = $body + "`r`n" + [string]::Format($inv, 'pos={0:0.0}', $pos) + "`r`nt=$t`r`n"
+            try { [IO.File]::WriteAllText($statePath, $full, $utf8); $last = $body; $lastWrite = $t } catch { }
+        }
+    }
+    Start-Sleep -Milliseconds 150
+}
+$mutex.ReleaseMutex()

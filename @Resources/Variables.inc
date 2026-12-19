@@ -31,6 +31,9 @@ AutoHideDelay=700
 LaunchBounce=1
 ; Keep the dock above other windows (1) or let windows cover it (0)
 AlwaysOnTop=1
+; Now playing: Off, Tile (album art icon) or Card (art, song, progress and buttons).
+; Shows the music playing in Spotify, browsers and most other players.
+NowPlaying=Off
 
 ; ---------------- Style ----------------
 BackgroundColor=255,255,255

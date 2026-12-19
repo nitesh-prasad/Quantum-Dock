@@ -29,6 +29,7 @@
 - A dot appears under apps that are running.
 - The dock snaps to any screen edge and can auto-hide.
 - Rounded, translucent background with gradient and border.
+- Now playing: shows the song from Spotify, browsers and most other players.
 
 
 >>> Adding and removing apps
@@ -71,11 +72,29 @@ Type=Separator
 Items appear on the dock in the order they are listed.
 
 
+>>> Now playing
+
+Shows the music that is playing in Spotify, Chrome, Edge, Apple Music, VLC and
+most other players (anything that shows up in Windows' own media controls).
+Choose a style in Settings > General > Now playing:
+- Tile: the album art as an icon at the end of the dock. Hover for the song and
+  artist, click to play or pause, scroll the mouse wheel for next or previous song.
+- Card: album art, song, artist, a progress bar and previous / play / next buttons.
+  The card's colour follows the album art. Cards need a Top or Bottom dock; on a
+  Left or Right dock the tile is shown instead.
+- Off: nothing extra runs.
+The tile or card only appears while a player has a song open, and goes away when
+the player closes. A small helper (Scripts\NowPlaying.ps1) runs hidden while it is
+turned on; it stops by itself when the dock closes or Now playing is turned off.
+Some players have no previous or next song (for example a single file); those
+buttons are dimmed. Players that do not report the song length show no progress bar.
+
+
 >>> Settings
 
 Right-click the dock > "Settings...":
 - General: screen edge, icon size and gap, magnification, app names,
-  running dots, launch bounce, auto-hide and always-on-top.
+  running dots, launch bounce, auto-hide, always-on-top and now playing.
   With "Snap to edge" off you can drag the dock anywhere. Position then only
   picks vertical or horizontal; labels and magnified icons always open towards
   the middle of the screen.

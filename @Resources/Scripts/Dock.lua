@@ -23,7 +23,13 @@ local State = {
   running = false,          -- ActionTimer loop active
   needRefresh = false,
   labelFor = nil,
+  npP = 0, npT = 0,         -- now playing: shown amount (0..1) and target
+  npHover = false,          -- cursor is over the now-playing card
+  npBtn = nil,              -- hovered card button (1 prev, 2 play/pause, 3 next)
 }
+-- Now playing: what the helper (Scripts\NowPlaying.ps1) last reported.
+local Np = { status = 'none', title = '', artist = '', art = '', color = '', dur = 0, pos = 0, t = 0 }
+local NP_FALLBACK_COLOR = '124,92,255'
 local Meters = {}
 local BOUNCE_FRAMES = 48
 local LABEL_PAD_X, LABEL_PAD_Y = 9, 4
@@ -206,6 +212,12 @@ local function readConfig()
   }
   Cfg.borderOpacity = clamp(num('BorderOpacity', 50), 0, 255)
   Cfg.pad = { top = num('PadTop', 10), right = num('PadRight', 14), bottom = num('PadBottom', 10), left = num('PadLeft', 14) }
+  -- Now playing: Off, Tile (album art icon) or Card (art, song, progress and buttons).
+  -- A card needs a horizontal dock; on a vertical dock it is shown as a tile.
+  local np = var('NowPlaying', 'Off'):lower()
+  if np ~= 'tile' and np ~= 'card' then np = 'off' end
+  if np == 'card' and not Cfg.horizontal then np = 'tile' end
+  Cfg.np = np
   ApplyEdge(edge)
 end
 
@@ -229,17 +241,40 @@ end
 
 local function sepLen() return 2 end
 
+-- Size of the now-playing card, which sits inside the bar like a wide icon.
+local function cardGeometry()
+  local S, T = Cfg.S, Geo.T
+  local inset = clamp(math.floor(math.min(Cfg.padEdge, Cfg.padFar) / 2), 2, 6)
+  local H = math.max(S, T - 2 * inset)
+  local ip = math.max(3, round(H * 0.1))
+  local K = { H = H, inset = inset, ip = ip, art = H - 2 * ip, gapA = math.max(6, round(H * 0.22)),
+    textW = math.max(110, round(H * 2.9)), btn = math.max(16, round(H * 0.62)),
+    titlePt = math.max(7, round(H * 0.235)), artistPt = math.max(6, round(H * 0.19)) }
+  K.len = ip + K.art + K.gapA + K.textW + 6 + 3 * K.btn + ip
+  K.radius = clamp(Cfg.radius - inset, 3, H / 2)
+  Geo.card = K
+end
+
+local function itemLen(it)
+  if it.sep then return sepLen() end
+  if it.np and Cfg.np == 'card' then return Geo.card.len end
+  return Cfg.S
+end
+
 local function computeGeometry()
   local S, G = Cfg.S, Cfg.G
+  Geo.T = S + Cfg.padEdge + Cfg.padFar             -- bar thickness
+  if Cfg.np ~= 'off' then cardGeometry() end
   Geo.base = {}         -- base center of each item (base-local coordinates, 0 = first item start)
+  Geo.npExtra = 0       -- room the now-playing part takes when shown (it is reserved in the window)
   local pos = 0
   for i, it in ipairs(Items) do
-    local len = it.sep and sepLen() or S
+    local len = itemLen(it)
     Geo.base[i] = pos + len / 2
     pos = pos + len + G
+    if it.npPart then Geo.npExtra = Geo.npExtra + len + G end
   end
   Geo.Lb = math.max(0, pos - G)
-  Geo.T = S + Cfg.padEdge + Cfg.padFar             -- bar thickness
   local growth = math.ceil(S * (Cfg.M - 1) * 2.6)
   Geo.labelSpace = Cfg.horizontal and 34 or 210
   if Cfg.horizontal then
@@ -287,7 +322,9 @@ local function buildInclude()
   w('SolidColor=0,0,0,0')
   w('')
   for i, it in ipairs(Items) do
-    if it.sep then
+    if it.npPart then
+      -- Written with the now-playing meters below.
+    elseif it.sep then
       w('[Sep' .. i .. ']')
       w('Meter=Image')
       w('SolidColor=#IndicatorColor#,90')
@@ -350,6 +387,136 @@ local function buildInclude()
       end
     end
   end
+  if Cfg.np ~= 'off' then
+    local i = Geo.npIndex
+    local tile = Cfg.np == 'tile'
+    w('; ---- Now playing (' .. Cfg.np .. ') ----')
+    w('[NpHelper]')
+    w('Measure=Plugin')
+    w('Plugin=RunCommand')
+    w('Program=powershell.exe')
+    w('Parameter=-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "#@#Scripts\\NowPlaying.ps1" -Dir "' .. NpDir() .. '"')
+    w('State=Hide')
+    w('OutputType=UTF8')
+    w('Timeout=-1')
+    w('')
+    w('[NpSep]')
+    w('Meter=Image')
+    w('SolidColor=#IndicatorColor#,90')
+    w('W=1')
+    w('H=1')
+    w('Hidden=1')
+    w('Group=DockContent | NowPlaying')
+    w('')
+    if not tile then
+      w('[NpCard]')
+      w('Meter=Shape')
+      w('Shape=Rectangle 0,0,1,1 | StrokeWidth 0 | Fill Color 0,0,0,0')
+      w('NpGrad=0 | ' .. NP_FALLBACK_COLOR .. ',120 ; 0.0 | ' .. NP_FALLBACK_COLOR .. ',40 ; 1.0')
+      w('Hidden=1')
+      w('Group=DockContent | NowPlaying')
+      w('')
+    end
+    w('[NpMask]')
+    w('; Rounds the corners of the album art below.')
+    w('Meter=Shape')
+    w('Shape=Rectangle 0,0,1,1 | StrokeWidth 0 | Fill Color 255,255,255,255')
+    w('Hidden=1')
+    w('Group=DockContent | NowPlaying')
+    w('')
+    w('[NpArt]')
+    w('Meter=Image')
+    w('Container=NpMask')
+    w('ImageName=#@#Images\\System\\music.png')
+    w('PreserveAspectRatio=2')
+    w('X=0')
+    w('Y=0')
+    w('W=' .. S)
+    w('H=' .. S)
+    w('AntiAlias=1')
+    w('Group=DockContent | NowPlaying')
+    w('')
+    w('[NpHit]')
+    w('Meter=Image')
+    w('SolidColor=0,0,0,1')
+    w('W=1')
+    w('H=1')
+    w('Hidden=1')
+    w('Group=DockContent | NowPlaying')
+    if tile then
+      w('MouseOverAction=[!CommandMeasure ScriptDock "Hover(' .. i .. ')"]')
+      w('MouseLeaveAction=[!CommandMeasure ScriptDock "Leave(' .. i .. ')"]')
+    else
+      w('MouseOverAction=[!CommandMeasure ScriptDock "NpEnter()"]')
+      w('MouseLeaveAction=[!CommandMeasure ScriptDock "NpLeave()"]')
+    end
+    w('LeftMouseUpAction=[!CommandMeasure ScriptDock "NpCommand(\'playpause\')"]')
+    w('MouseScrollUpAction=[!CommandMeasure ScriptDock "NpCommand(\'previous\')"]')
+    w('MouseScrollDownAction=[!CommandMeasure ScriptDock "NpCommand(\'next\')"]')
+    w('')
+    if tile then
+      w('[NpDot]')
+      w('Meter=Shape')
+      w('Shape=Ellipse 3,3,2.5 | Fill Color #IndicatorColor#,235 | StrokeWidth 0')
+      w('Hidden=1')
+      w('Group=DockContent | NowPlaying')
+      w('')
+    else
+      local K = Geo.card
+      local function text(name, pt, alpha, weight)
+        w('[' .. name .. ']')
+        w('Meter=String')
+        w('FontFace=Segoe UI Variable Text')
+        w('FontSize=' .. pt)
+        w('FontWeight=' .. weight)
+        w('FontColor=#LabelTextColor#,' .. alpha)
+        w('StringEffect=Shadow')
+        w('FontEffectColor=0,0,0,70')
+        w('ClipString=1')
+        w('W=' .. K.textW)
+        w('AntiAlias=1')
+        w('Hidden=1')
+        w('Group=DockContent | NowPlaying')
+        w('')
+      end
+      text('NpTitle', K.titlePt, 255, 600)
+      text('NpArtist', K.artistPt, 190, 400)
+      w('[NpProg]')
+      w('Meter=Shape')
+      w('Shape=Rectangle 0,0,1,1 | StrokeWidth 0 | Fill Color 0,0,0,0')
+      w('Hidden=1')
+      w('Group=DockContent | NowPlaying')
+      w('')
+      w('[NpBtnHi]')
+      w('Meter=Shape')
+      w('Shape=Ellipse 0,0,1 | StrokeWidth 0 | Fill Color 255,255,255,40')
+      w('Hidden=1')
+      w('Group=DockContent | NowPlaying')
+      w('')
+      local btns = { { 'NpPrev', 0xE892, 'previous' }, { 'NpPlay', 0xE768, 'playpause' }, { 'NpNext', 0xE893, 'next' } }
+      for k, b in ipairs(btns) do
+        w('[' .. b[1] .. ']')
+        w('Meter=String')
+        w('FontFace=Segoe MDL2 Assets')
+        w('FontSize=' .. math.max(7, round(K.btn * 0.36)))
+        w('FontColor=#LabelTextColor#,235')
+        w('StringEffect=Shadow')
+        w('FontEffectColor=0,0,0,70')
+        w('StringAlign=CenterCenter')
+        w('SolidColor=0,0,0,1')
+        w('W=' .. K.btn)
+        w('H=' .. K.btn)
+        w('Text=' .. utf8char(b[2]))
+        w('AntiAlias=1')
+        w('Hidden=1')
+        w('Group=DockContent | NowPlaying')
+        w('MouseOverAction=[!CommandMeasure ScriptDock "NpButton(' .. k .. ', true)"]')
+        w('MouseLeaveAction=[!CommandMeasure ScriptDock "NpButton(' .. k .. ', false)"]')
+        w('LeftMouseUpAction=[!CommandMeasure ScriptDock "NpCommand(\'' .. b[3] .. '\')"]')
+        w('')
+      end
+    end
+  end
   return table.concat(o, '\r\n')
 end
 
@@ -403,6 +570,12 @@ end
 function Initialize()
   readConfig()
   Items = parseApps(AppsFilePath())
+  if Cfg.np ~= 'off' then
+    -- A divider and the now-playing item go after the apps. Both are only shown while music plays.
+    Items[#Items + 1] = { sep = true, npPart = true }
+    Items[#Items + 1] = { np = true, npPart = true, name = '' }
+    Geo.npIndex = #Items
+  end
   computeGeometry()
   State.needRefresh = syncInclude()
   State.f = Geo.Lb / 2
@@ -422,7 +595,10 @@ function Start()
   Meters.reveal = SKIN:GetMeter('RevealStrip')
   Meters.label = SKIN:GetMeter('Label')
   for i, it in ipairs(Items) do
-    if it.sep then
+    if it.npPart then
+      it.meter = SKIN:GetMeter(it.sep and 'NpSep' or 'NpHit')
+      if it.np and Cfg.np == 'tile' then it.dot = SKIN:GetMeter('NpDot') end
+    elseif it.sep then
       it.meter = SKIN:GetMeter('Sep' .. i)
     else
       it.meter = SKIN:GetMeter('Icon' .. i)
@@ -441,6 +617,7 @@ function Start()
     CheckSide(true)
   end
 
+  if Cfg.np ~= 'off' then NpStart() end
   Update()
   Layout()
   if Cfg.autoHide then
@@ -530,6 +707,7 @@ function Update()
       end
     end
   end
+  if Cfg.np ~= 'off' and NpPoll() then changed = true end
   if changed and not State.running then Layout() end
   return 0
 end
@@ -583,7 +761,7 @@ function DockEnter()
     showContent()
     SKIN:Bang('!SetTransparency', '255')
   end
-  if Cfg.magnify then State.At = 1 end
+  if Cfg.magnify and not State.npHover then State.At = 1 end
   Kick()
 end
 
@@ -591,6 +769,7 @@ function DockLeave()
   State.entered = false
   State.At = 0
   State.hovered = nil
+  State.npHover = false
   if Cfg.autoHide then State.hideCountdown = Cfg.hideFrames end
   Kick()
 end
@@ -602,8 +781,9 @@ function Hover(i)
   if State.A < 0.05 then State.f = State.ft end
   if Cfg.magnify then State.At = 1 end
   if not Cfg.magnify then
-    SKIN:Bang('!SetOption', 'Icon' .. i, 'ColorMatrix5', '0.18;0.18;0.18;0;1')
-    SKIN:Bang('!UpdateMeter', 'Icon' .. i)
+    local m = Items[i].np and 'NpArt' or ('Icon' .. i)
+    SKIN:Bang('!SetOption', m, 'ColorMatrix5', '0.18;0.18;0.18;0;1')
+    SKIN:Bang('!UpdateMeter', m)
   end
   if not State.entered then DockEnter() end
   Kick()
@@ -611,9 +791,10 @@ end
 
 function Leave(i)
   if State.hovered == i then State.hovered = nil end
-  if not Cfg.magnify then
-    SKIN:Bang('!SetOption', 'Icon' .. i, 'ColorMatrix5', '0;0;0;0;1')
-    SKIN:Bang('!UpdateMeter', 'Icon' .. i)
+  if not Cfg.magnify and Items[i] then
+    local m = Items[i].np and 'NpArt' or ('Icon' .. i)
+    SKIN:Bang('!SetOption', m, 'ColorMatrix5', '0;0;0;0;1')
+    SKIN:Bang('!UpdateMeter', m)
   end
   Kick()
 end
@@ -690,6 +871,7 @@ function Tick()
 
   State.A, done = approach(State.A, State.At, 0.24, 0.003); settled = settled and done
   State.f, done = approach(State.f, State.ft, 0.28, 0.05); settled = settled and done
+  State.npP, done = approach(State.npP, State.npT, 0.18, 0.004); settled = settled and done
 
   for i, fr in pairs(State.bounce) do
     fr = fr + 1
@@ -757,6 +939,264 @@ function RoundedRectPath(x, y, w, h, c)
   return table.concat(p, ' | ')
 end
 
+-- ------------------------------------------------------------------
+-- Now playing
+-- ------------------------------------------------------------------
+-- The helper and the dock talk through small files in %TEMP%\QuantumDock2.
+function NpDir()
+  return (os.getenv('TEMP') or os.getenv('TMP') or SKIN:GetVariable('@')) .. '\\QuantumDock2'
+end
+
+local function writeSmall(path, text)
+  local fh = io.open(path, 'wb')
+  if not fh then return false end
+  fh:write(text)
+  fh:close()
+  return true
+end
+
+local NP_METERS = { 'NpCard', 'NpMask', 'NpHit', 'NpDot', 'NpTitle', 'NpArtist', 'NpProg', 'NpBtnHi', 'NpPrev', 'NpPlay', 'NpNext' }
+
+function NpStart()
+  Np.meters = {}
+  for _, name in ipairs(NP_METERS) do Np.meters[name] = SKIN:GetMeter(name) end
+  NpKeepAlive(true)
+  State.npLaunch = os.time()
+  SKIN:Bang('!CommandMeasure', 'NpHelper', 'Run')
+end
+
+-- Tells the helper the dock still wants it; the helper exits when this stops.
+function NpKeepAlive(force)
+  local t = os.time()
+  if force or t - (State.npAlive or 0) >= 5 then
+    State.npAlive = t
+    writeSmall(NpDir() .. '\\alive.txt', tostring(t))
+  end
+end
+
+local function npClean(s)
+  -- Keep song names from being read as Rainmeter variables or breaking quoted options.
+  return (s or ''):gsub('"', '\226\128\157'):gsub('#', '\239\188\131')
+end
+
+-- Reads the helper's latest report. Returns true when the dock needs a new layout.
+function NpPoll()
+  NpKeepAlive(false)
+  local data = readFile(NpDir() .. '\\state.txt')
+  local s = {}
+  if data then
+    for line in data:gmatch('[^\r\n]+') do
+      local k, v = line:match('^(%w+)=(.*)$')
+      if k then s[k] = v end
+    end
+  end
+  -- Caught the file while the helper was writing it: try again next second.
+  if data and data ~= '' and not s.t then return false end
+  local now = os.time()
+  local fresh = s.t and tonumber(s.t) and (now - tonumber(s.t)) < 15
+  if not fresh then
+    -- No report for a while: the helper stopped, so start it again.
+    if now - (State.npLaunch or 0) > 20 then
+      State.npLaunch = now
+      SKIN:Bang('!CommandMeasure', 'NpHelper', 'Run')
+    end
+    s = { status = 'none' }
+  end
+
+  local changed = false
+  local status = s.status or 'none'
+  if status ~= 'playing' and status ~= 'paused' then status = 'none' end
+  local title, artist = npClean(s.title), npClean(s.artist)
+  local art = s.art or ''
+  if art ~= '' and not readFile(art) then art = '' end
+  local color = (s.color and s.color:match('^%d+,%d+,%d+$')) and s.color or ''
+  local canPrev, canNext = s.prev ~= '0', s.next ~= '0'
+  if canPrev ~= Np.canPrev or canNext ~= Np.canNext then
+    Np.canPrev, Np.canNext = canPrev, canNext
+    changed = true
+  end
+  Np.dur = tonumber(s.dur) or 0
+  Np.pos = tonumber(s.pos) or 0
+  Np.t = tonumber(s.t) or now
+
+  if status ~= Np.status then
+    Np.status = status
+    changed = true
+  end
+  if title ~= Np.title or artist ~= Np.artist then
+    Np.title, Np.artist = title, artist
+    changed = true
+  end
+  if art ~= Np.art or color ~= Np.color then
+    Np.art, Np.color = art, color
+    changed = true
+  end
+  if changed then NpApply() end
+
+  local target = (status ~= 'none') and 1 or 0
+  if target ~= State.npT then
+    State.npT = target
+    Kick()
+  end
+  NpProgress()
+  return changed
+end
+
+-- Puts the current song into the meters.
+function NpApply()
+  local it = Items[Geo.npIndex]
+  if not it then return end
+  local playing = Np.status == 'playing'
+  local name = Np.title
+  if Np.artist ~= '' then name = name .. '  \194\183  ' .. Np.artist end
+  it.name = name
+  it.isRunning = playing
+  if State.labelFor == Geo.npIndex then State.labelFor = nil end
+
+  SKIN:Bang('!SetOption', 'NpArt', 'ImageName', Np.art ~= '' and Np.art or (SKIN:GetVariable('@') .. 'Images\\System\\music.png'))
+  SKIN:Bang('!SetOption', 'NpArt', 'ImageAlpha', (Cfg.np == 'tile' and not playing) and '150' or '255')
+  SKIN:Bang('!UpdateMeter', 'NpArt')
+
+  if Cfg.np == 'card' then
+    local col = Np.color ~= '' and Np.color or NP_FALLBACK_COLOR
+    SKIN:Bang('!SetOption', 'NpCard', 'NpGrad', '0 | ' .. col .. ',130 ; 0.0 | ' .. col .. ',45 ; 1.0')
+    SKIN:Bang('!SetOption', 'NpTitle', 'Text', Np.title)
+    SKIN:Bang('!SetOption', 'NpArtist', 'Text', Np.artist)
+    SKIN:Bang('!SetOption', 'NpPlay', 'Text', utf8char(playing and 0xE769 or 0xE768))
+    -- Dim the buttons the player does not allow (a single file has no previous or next song).
+    local tc = var('LabelTextColor', '250,250,250')
+    SKIN:Bang('!SetOption', 'NpPrev', 'FontColor', tc .. (Np.canPrev ~= false and ',235' or ',70'))
+    SKIN:Bang('!SetOption', 'NpNext', 'FontColor', tc .. (Np.canNext ~= false and ',235' or ',70'))
+    for _, m in ipairs({ 'NpCard', 'NpTitle', 'NpArtist', 'NpPlay', 'NpPrev', 'NpNext' }) do SKIN:Bang('!UpdateMeter', m) end
+  end
+end
+
+function NpCommand(cmd)
+  if (cmd == 'previous' and Np.canPrev == false) or (cmd == 'next' and Np.canNext == false) then return end
+  writeSmall(NpDir() .. '\\cmd.txt', cmd)
+  if cmd == 'playpause' and Np.status ~= 'none' then
+    -- Show the change straight away; the helper confirms it a moment later.
+    Np.status = (Np.status == 'playing') and 'paused' or 'playing'
+    NpApply()
+    if not State.running then Layout() end
+  end
+end
+
+-- Card hover: the card does not magnify, so hovering it settles the icons.
+function NpEnter()
+  State.npHover = true
+  State.hovered = nil
+  State.At = 0
+  if not State.entered then DockEnter() end
+  Kick()
+end
+
+function NpLeave()
+  State.npHover = false
+end
+
+local function npAllowed(k)
+  return not ((k == 1 and Np.canPrev == false) or (k == 3 and Np.canNext == false))
+end
+
+function NpButton(k, over)
+  if over and not npAllowed(k) then
+    NpEnter()
+    return
+  end
+  if over then
+    State.npBtn = k
+    NpEnter()
+  elseif State.npBtn == k then
+    State.npBtn = nil
+  end
+  if not State.running then Layout() end
+end
+
+function NpHideAll()
+  for _, m in pairs(Np.meters or {}) do if m then m:Hide() end end
+end
+
+local function npShow(name, x, y, w, h)
+  local m = Np.meters[name]
+  if not m then return end
+  if x then m:SetX(round(x)); m:SetY(round(y)) end
+  if w then m:SetW(math.max(1, round(w))); m:SetH(math.max(1, round(h))) end
+  m:Show()
+end
+
+local function npArt(x, y, size, radius)
+  SKIN:Bang('!SetOption', 'NpMask', 'Shape',
+    string.format('Rectangle 0,0,%.1f,%.1f,%.1f | StrokeWidth 0 | Fill Color 255,255,255,255', size, size, radius))
+  SKIN:Bang('!UpdateMeter', 'NpMask')
+  npShow('NpMask', x, y)
+  local art = SKIN:GetMeter('NpArt')
+  art:SetX(0); art:SetY(0); art:SetW(math.max(1, round(size))); art:SetH(math.max(1, round(size)))
+end
+
+function NpLayoutTile(x, y, w, h)
+  if not Np.meters then return end
+  npArt(x, y, w, w * 0.22)
+end
+
+function NpLayoutCard(x, y, w, h, P)
+  if not Np.meters then return end
+  local K = Geo.card
+  SKIN:Bang('!SetOption', 'NpCard', 'Shape',
+    string.format('Rectangle %.1f,%.1f,%.1f,%.1f,%.1f | Fill LinearGradient NpGrad | StrokeWidth 1 | Stroke Color 255,255,255,55',
+      x + 0.5, y + 0.5, math.max(1, w - 1), h - 1, math.min(K.radius, w / 2)))
+  SKIN:Bang('!UpdateMeter', 'NpCard')
+  npShow('NpCard')
+  npShow('NpHit', x, y, w, h)
+
+  -- The contents appear once the card has nearly finished growing.
+  if P < 0.9 then
+    for _, m in ipairs({ 'NpMask', 'NpTitle', 'NpArtist', 'NpProg', 'NpBtnHi', 'NpPrev', 'NpPlay', 'NpNext' }) do
+      if Np.meters[m] then Np.meters[m]:Hide() end
+    end
+    return
+  end
+  local ip = K.ip
+  npArt(x + ip, y + ip, K.art, math.max(2, K.radius - ip))
+  local tx = x + ip + K.art + K.gapA
+  npShow('NpTitle', tx, y + h * 0.1)
+  npShow('NpArtist', tx, y + h * 0.4)
+  State.npProg = { x = tx, y = y + h - ip - 4, w = K.textW }
+  NpProgress()
+
+  local bx = x + w - ip - 3 * K.btn
+  local cy = y + h / 2
+  for k, name in ipairs({ 'NpPrev', 'NpPlay', 'NpNext' }) do
+    npShow(name, bx + (k - 0.5) * K.btn, cy)
+  end
+  if State.npBtn then
+    local r = K.btn * 0.46
+    SKIN:Bang('!SetOption', 'NpBtnHi', 'Shape',
+      string.format('Ellipse %.1f,%.1f,%.1f | StrokeWidth 0 | Fill Color 255,255,255,45', bx + (State.npBtn - 0.5) * K.btn, cy, r))
+    SKIN:Bang('!UpdateMeter', 'NpBtnHi')
+    npShow('NpBtnHi')
+  else
+    Np.meters.NpBtnHi:Hide()
+  end
+end
+
+-- Progress bar under the song name (card only). Players that report no length get none.
+function NpProgress()
+  local p = State.npProg
+  if Cfg.np ~= 'card' or not p or not Np.meters or not Np.meters.NpProg then return end
+  if Np.dur <= 0 or State.npP < 0.9 or State.hiddenApplied then Np.meters.NpProg:Hide(); return end
+  local pos = Np.pos
+  if Np.status == 'playing' then pos = pos + (os.time() - Np.t) end
+  local frac = clamp(pos / Np.dur, 0, 1)
+  SKIN:Bang('!SetOption', 'NpProg', 'Shape',
+    string.format('Rectangle %.1f,%.1f,%.1f,3,1.5 | StrokeWidth 0 | Fill Color 255,255,255,60', p.x, p.y, p.w))
+  SKIN:Bang('!SetOption', 'NpProg', 'Shape2',
+    string.format('Rectangle %.1f,%.1f,%.1f,3,1.5 | StrokeWidth 0 | Fill Color 255,255,255,230', p.x, p.y, math.max(3, p.w * frac)))
+  SKIN:Bang('!UpdateMeter', 'NpProg')
+  Np.meters.NpProg:Show()
+  if not State.running then SKIN:Bang('!Redraw') end
+end
+
 function Layout()
   if not Meters.bg then return end
   local S, G, n = Cfg.S, Cfg.G, #Items
@@ -764,20 +1204,26 @@ function Layout()
   local unit = S + G
 
   -- Item lengths along the dock after magnification.
-  local len = {}
+  -- The now-playing part grows in and out (P) and only magnifies as a tile.
+  local P = State.npP
+  local len, gap = {}, {}
   for i, it in ipairs(Items) do
     if it.sep then len[i] = sepLen()
+    elseif it.np and Cfg.np == 'card' then len[i] = Geo.card.len
     else
       local d = math.abs(Geo.base[i] - f) / unit
       len[i] = S * (1 + (Cfg.M - 1) * A * gauss(d))
     end
+    gap[i] = G
+    if it.npPart then len[i] = len[i] * P; gap[i] = G * P end
   end
 
   -- Sequential magnified centers, then shift so that the focus point stays put.
   local c, pos = {}, 0
   for i = 1, n do
+    if i > 1 then pos = pos + gap[i] end
     c[i] = pos + len[i] / 2
-    pos = pos + len[i] + G
+    pos = pos + len[i]
   end
   local shift = 0
   if n > 0 then
@@ -796,6 +1242,8 @@ function Layout()
     end
     shift = f - (mapped or f)
   end
+  -- Keep the dock centred while the now-playing part grows or shrinks.
+  shift = shift + (1 - P) * Geo.npExtra / 2
 
   local O = Geo.origin
   local EM, padEdge, T = Cfg.EM, Cfg.padEdge, Geo.T
@@ -822,12 +1270,21 @@ function Layout()
 
   -- Items
   local labelItem = nil
+  local npShown = P > 0.02 and not State.hiddenApplied
   for i, it in ipairs(Items) do
     local v = O + c[i] + shift
-    if it.sep then
+    if it.npPart and not npShown then
+      it.meter:Hide()
+      if it.np then NpHideAll() end
+    elseif it.np and Cfg.np == 'card' then
+      local K = Geo.card
+      local x, y, w, h = toCanvas(v - len[i] / 2, len[i], EM - sink + (T - K.H) / 2, K.H)
+      NpLayoutCard(x, y, w, h, P)
+    elseif it.sep then
       local L = S * 0.7
       local x, y, w, h = toCanvas(v - 0.5, 1, EM - sink + padEdge + (S - L) / 2, L)
       setRect(it.meter, x, y, w, h)
+      if it.npPart then it.meter:Show() end
     else
       local s = len[i]
       local b = 0
@@ -838,6 +1295,8 @@ function Layout()
       end
       local x, y, w, h = toCanvas(v - s / 2, s, EM - sink + padEdge + b, s)
       setRect(it.meter, x, y, w, h)
+      if it.np then NpLayoutTile(x, y, w, h) end
+      if it.npPart then it.meter:Show() end
       if it.dot then
         if Cfg.dots and it.isRunning and not State.hiddenApplied then
           local dx, dy = toCanvas(v - 3, 6, EM - sink + math.max(1, padEdge / 2 - 3), 6)
