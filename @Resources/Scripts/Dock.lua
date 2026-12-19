@@ -197,6 +197,13 @@ local function readConfig()
   Cfg.autoPos = num('AutoPosition', 1) == 1
   Cfg.onTop = num('AlwaysOnTop', 1) == 1
   Cfg.radius = math.max(0, num('CornerRadius', 18))
+  -- Each screen corner of the dock can have its own radius; a blank value uses CornerRadius.
+  Cfg.corners = {
+    tl = math.max(0, num('CornerTopLeft', Cfg.radius)),
+    tr = math.max(0, num('CornerTopRight', Cfg.radius)),
+    br = math.max(0, num('CornerBottomRight', Cfg.radius)),
+    bl = math.max(0, num('CornerBottomLeft', Cfg.radius)),
+  }
   Cfg.borderOpacity = clamp(num('BorderOpacity', 50), 0, 255)
   Cfg.pad = { top = num('PadTop', 10), right = num('PadRight', 14), bottom = num('PadBottom', 10), left = num('PadLeft', 14) }
   ApplyEdge(edge)
@@ -730,6 +737,26 @@ end
 
 local function gauss(d) if d > 3 then return 0 end return math.exp(-d * d / 2) end
 
+-- Outline of a rectangle whose four corners each have their own radius, as a Shape meter path.
+-- Radii are limited so neighbouring corners never overlap.
+function RoundedRectPath(x, y, w, h, c)
+  local maxR = math.max(0, math.min(w, h) / 2)
+  local tl, tr = math.min(c.tl, maxR), math.min(c.tr, maxR)
+  local br, bl = math.min(c.br, maxR), math.min(c.bl, maxR)
+  local p = { string.format('%.2f,%.2f', x + tl, y) }
+  local function line(px, py) p[#p + 1] = string.format('LineTo %.2f,%.2f', px, py) end
+  local function arc(px, py, r)
+    if r > 0 then p[#p + 1] = string.format('ArcTo %.2f,%.2f,%.2f,%.2f,0,0', px, py, r, r)
+    else line(px, py) end
+  end
+  line(x + w - tr, y);  arc(x + w, y + tr, tr)
+  line(x + w, y + h - br); arc(x + w - br, y + h, br)
+  line(x + bl, y + h);  arc(x, y + h - bl, bl)
+  line(x, y + tl);      arc(x + tl, y, tl)
+  p[#p + 1] = 'ClosePath 1'
+  return table.concat(p, ' | ')
+end
+
 function Layout()
   if not Meters.bg then return end
   local S, G, n = Cfg.S, Cfg.G, #Items
@@ -780,10 +807,9 @@ function Layout()
   local barV = O + firstStart - Cfg.padStart
   local barLen = (lastEnd - firstStart) + Cfg.padStart + Cfg.padEnd
   local bx, by, bw, bh = toCanvas(barV, barLen, EM - sink, T)
-  local r = math.min(Cfg.radius, bw / 2, bh / 2)
+  SKIN:Bang('!SetOption', 'Background', 'BgPath', RoundedRectPath(bx + 0.5, by + 0.5, bw - 1, bh - 1, Cfg.corners))
   SKIN:Bang('!SetOption', 'Background', 'Shape',
-    string.format('Rectangle %.1f,%.1f,%.1f,%.1f,%.1f | Fill LinearGradient BgGrad | StrokeWidth 1 | Stroke Color 255,255,255,%d',
-      bx + 0.5, by + 0.5, bw - 1, bh - 1, r, Cfg.borderOpacity))
+    string.format('Path BgPath | Fill LinearGradient BgGrad | StrokeWidth 1 | Stroke Color 255,255,255,%d', Cfg.borderOpacity))
   SKIN:Bang('!UpdateMeter', 'Background')
 
   -- Mouse catcher: the bar plus the gap to the screen edge.

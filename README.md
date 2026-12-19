@@ -30,7 +30,7 @@ Best dock/launcher skin for Rainmeter. Lightweight with modern design. Highly cu
 - **App names on hover** and a **bounce on launch**
 - **Running indicators**: a dot under apps that are open
 - **Snap to any screen edge** (bottom, top, left, right) with optional **auto-hide**
-- **Rounded, translucent background** with gradient and border
+- **Rounded, translucent background** with gradient and border; round all corners or each one separately
 - **One simple app list** instead of hand-written skin code, kept safe across upgrades
 - **Visual app manager**: reorder, rename and remove apps and change their icons in a window
 

@@ -3,7 +3,7 @@
 
 [Variables]
 PanelW=470
-PanelH=352
+PanelH=392
 Accent=124,92,255
 Field=66,62,78
 Muted=150,146,160

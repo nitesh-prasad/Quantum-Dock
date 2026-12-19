@@ -80,7 +80,9 @@ Right-click the dock > "Settings...":
   picks vertical or horizontal; labels and magnified icons always open towards
   the middle of the screen.
 - Style: background colors, opacity, gradient, corner radius, border,
-  icon angle and padding.
+  icon angle and padding. "All corners" rounds every corner; "Each corner"
+  sets the four corners separately (clockwise from the top-left, as seen on
+  screen). Setting "All corners" again resets the four to match it.
 
 You can also edit @Resources\Variables.inc directly; each option is described there.
 
