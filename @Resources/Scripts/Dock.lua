@@ -1261,7 +1261,12 @@ end
 -- Places < (play) > with their centres at centers[1..3], all at height cy.
 function NpButtons(centers, cy)
   local K = Geo.np
-  for k, name in ipairs({ 'NpPrev', 'NpPlay', 'NpNext' }) do npShow(name, centers[k], cy) end
+  -- Icons can only sit on whole pixels, and a centred icon's middle falls half a pixel to
+  -- the right of its meter's X. Snap the centres to that grid first, so the circle and the
+  -- highlights are drawn around where the icons really are.
+  centers = { round(centers[1]) + 0.5, round(centers[2]) + 0.5, round(centers[3]) + 0.5 }
+  cy = round(cy)
+  for k, name in ipairs({ 'NpPrev', 'NpPlay', 'NpNext' }) do npShow(name, centers[k] - 0.5, cy) end
   local tc = var('LabelTextColor', '250,250,250')
   SKIN:Bang('!SetOption', 'NpRing', 'Shape',
     string.format('Ellipse %.1f,%.1f,%.1f | StrokeWidth 1.4 | Stroke Color %s,200 | Fill Color 0,0,0,0', centers[2], cy, K.play / 2 - 1, tc))
