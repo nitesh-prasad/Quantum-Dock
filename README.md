@@ -2,7 +2,7 @@
 
 Introducing Quantum Dock 2 for Rainmeter: a rebuilt, highly customizable, lightweight dock for Windows PC with magnification, real app icons, running indicators and auto-hide.
 
-![Windows](https://img.shields.io/badge/Windows-117DD1?style=for-the-badge&logo=windows) ![Rainmeter](https://img.shields.io/badge/Rainmeter-4.5%20or%20greater-009B72?style=for-the-badge&logo=Rainmeter) [![Downloads](https://img.shields.io/github/downloads/nitesh-prasad/Quantum-Dock/total?style=for-the-badge)](https://niteshprasad.gumroad.com/l/quantum-dock) 
+![Windows](https://img.shields.io/badge/Windows-117DD1?style=for-the-badge&logo=windows) ![Rainmeter](https://img.shields.io/badge/Rainmeter-4.5%20or%20greater-009B72?style=for-the-badge&logo=Rainmeter) [![Download on Gumroad](https://img.shields.io/badge/Download-Gumroad-FF90E8?style=for-the-badge&logo=gumroad&logoColor=white)](https://niteshprasad.gumroad.com/l/quantum-dock)
 
 ![Quantum Dock](https://blogger.googleusercontent.com/img/a/AVvXsEh3GAvXppOA24ca1B6Nz8SHjI_yRp1DA59R77WEGYkNfcKHYmf_FYyK4yyQzUcut8eJh3EJVWAX9UwvZOvFGRoYEr6kTAHFWONNbBsvXzFOpR6t8snRF9-uEEEGkOLvEYvz8tal50OpolxhU2pQbABfIl68JdrcZbUnhJC0iV2HOKRsH_uJ70gmrd9V8w=s16000)
 
@@ -14,11 +14,11 @@ Best dock/launcher skin for Rainmeter. Lightweight with modern design. Highly cu
 
 ## Download
 
-**Quantum Dock 2 (latest):** download the `.rmskin` file from the [Releases page](https://github.com/nitesh-prasad/Quantum-Dock/releases/latest) and double-click it to install.
+**Quantum Dock is downloaded only from Gumroad.** Download the `.rmskin` file there and double-click it to install.
 
 [![Download](https://img.shields.io/badge/Free-DOWNLOAD-brightgreen?style=for-the-badge&logo=gumroad)](https://niteshprasad.gumroad.com/l/quantum-dock)
 
-> **Looking for the original Quantum Dock (v1)?** It is still available: download it from the [v1.1 release](https://github.com/nitesh-prasad/Quantum-Dock/releases/tag/v1.1.0), or browse its code on the [`v1` branch](https://github.com/nitesh-prasad/Quantum-Dock/tree/v1).
+> **Looking for the original Quantum Dock (v1)?** It is still available on the same [Gumroad page](https://niteshprasad.gumroad.com/l/quantum-dock), and its code is on the [`v1` branch](https://github.com/nitesh-prasad/Quantum-Dock/tree/v1).
 > Quantum Dock 2 installs as a separate skin ("Quantum Dock 2"), so both versions can be installed side by side.
 
 ## Features of Quantum Dock 2
