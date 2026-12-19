@@ -578,6 +578,7 @@ function Start()
   if Cfg.np then NpStart()
   else SKIN:Bang('!DeactivateConfig', SKIN:GetVariable('ROOTCONFIG') .. '\\NowPlaying') end
   if Cfg.np or Cfg.dots then HelperStart() end
+  CheckShortcuts()
   Update()
   Layout()
   if Cfg.autoHide then
@@ -784,14 +785,16 @@ function AddApp()
     local l = trim(line)
     if l ~= '' then lines[#lines + 1] = l end
   end
-  local path, target, name = lines[1], lines[2], lines[3]
+  -- PickApp.ps1: what to open (a shortcut's target, not the shortcut), process, name, args.
+  local path, proc, name, args = lines[1], lines[2], lines[3], lines[4]
   if not path or path == '' or path == '-' then return end
-  if target == '-' then target = nil end
+  if proc == '-' then proc = nil end
+  if args == '-' then args = nil end
   if not name or name == '-' or name == '' then name = basename(path):gsub('%.%w+$', '') end
 
   local section = 'App' .. os.time()
   local o = { '', '[' .. section .. ']', 'Name=' .. name, 'Path=' .. path }
-  local proc = target and target:lower():match('%.exe$') and basename(target) or nil
+  if args then o[#o + 1] = 'Args=' .. args end
   if proc then o[#o + 1] = 'Process=' .. proc end
 
   local appsPath = AppsFilePath()
@@ -954,6 +957,27 @@ function NpStart()
   SKIN:Bang('!ActivateConfig', waveConfig(), Cfg.horizontal and 'Wave.ini' or 'Bars.ini')
   Np.meters = {}
   for _, name in ipairs(NP_METERS) do Np.meters[name] = SKIN:GetMeter(name) end
+end
+
+-- Apps that open a shortcut file (added from the desktop before this was handled) break
+-- when the shortcut is deleted. If there are any, FixShortcuts.ps1 changes them once to open
+-- what the shortcut points to; the dock's own copies of shortcuts are left alone.
+function CheckShortcuts()
+  local own = ((os.getenv('APPDATA') or '') .. '\\Rainmeter\\QuantumDock2-Shortcuts\\'):lower()
+  for _, it in ipairs(Items) do
+    local p = it.path and it.path:lower() or ''
+    if (p:match('%.lnk$') or p:match('%.url$') or p:match('%.appref%-ms$'))
+      and p:sub(1, #own) ~= own and readFile(it.path) then
+      SKIN:Bang('!CommandMeasure', 'MeasureFixShortcuts', 'Run')
+      return
+    end
+  end
+end
+
+function ShortcutsFixed()
+  local m = SKIN:GetMeasure('MeasureFixShortcuts')
+  local n = tonumber(trim(m and m:GetStringValue() or '')) or 0
+  if n > 0 then SKIN:Bang('!Refresh') end
 end
 
 -- Starts the background helper (song for Now playing, open windows for the running dots).

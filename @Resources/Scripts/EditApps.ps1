@@ -212,22 +212,19 @@ function Save-QDApps($items) {
     [System.IO.File]::WriteAllText($AppsFile, $sb.ToString(), (New-Object System.Text.UTF8Encoding($false)))
 }
 
-# Turns a chosen file into a new app entry (follows shortcuts for the running dot).
+# Turns a chosen file into a new app entry. A shortcut is replaced by what it points to
+# (Shortcut.ps1), so deleting the shortcut later does not break the dock.
+. (Join-Path $PSScriptRoot 'Shortcut.ps1')
 function New-QDAppFromFile([string]$file) {
     $name = [System.IO.Path]::GetFileNameWithoutExtension($file)
-    $process = ''
-    if ($file -like '*.lnk') {
-        try {
-            $sc = (New-Object -ComObject WScript.Shell).CreateShortcut($file)
-            if ($sc.TargetPath -like '*.exe') { $process = [System.IO.Path]::GetFileName($sc.TargetPath) }
-        } catch { }
-    } elseif ($file -like '*.exe') {
+    if ($file -like '*.exe') {
         try {
             $d = (Get-Item -LiteralPath $file).VersionInfo.FileDescription
             if ($d -and $d.Trim()) { $name = $d.Trim() }
         } catch { }
     }
-    return (New-QDItem $null 'App' $name $file '' '' $process ([ordered]@{}))
+    $r = Resolve-QDShortcut $file
+    return (New-QDItem $null 'App' $name $r.Path $r.Args '' $r.Process ([ordered]@{}))
 }
 
 # ---------------------------------------------------------------------------
@@ -574,9 +571,10 @@ $ui.BtnBrowsePath.Add_Click({
     $f = Pick-QDFile 'Choose what this icon opens' $ProgramFilter $StartMenu
     if (-not $f) { return }
     $new = New-QDAppFromFile $f
-    $it.Path = $f
+    $it.Path = $new.Path
+    $it.Args = $new.Args
     if (-not $it.Name) { $it.Name = $new.Name }
-    if ($new.Process) { $it.Process = $new.Process }
+    $it.Process = $new.Process
     Set-Dirty
     Refresh-QDRow $it
     Show-QDDetails

@@ -34,7 +34,9 @@
 
 >>> Adding and removing apps
 
-- Easiest: right-click the dock and choose "Add app...".
+- Easiest: right-click the dock and choose "Add app...". If you pick a shortcut (for
+  example one on the desktop), the dock opens what it points to, so deleting the
+  shortcut later does not remove the app from the dock.
 - To reorder, rename or remove apps, or change their icons: right-click the dock >
   "Manage apps and icons...". Drag apps to reorder them, pick an icon from the
   preset gallery or any image file, then click "Save and update dock".
