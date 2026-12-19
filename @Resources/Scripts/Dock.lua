@@ -247,11 +247,12 @@ local function npGeometry()
     gapCtl = math.max(4, round(S * 0.18)),         -- text to buttons
     chev = math.max(14, round(S * 0.5)),           -- previous / next
     play = math.max(18, round(S * 0.8)),           -- play / pause circle
-    titlePt = math.max(7, round(S * 0.3)),
-    artistPt = math.max(6, round(S * 0.24)),
+    -- Song, artist and progress bar fit exactly in the height of the art (= icon size).
+    titlePt = math.max(7, round(S * 0.25)),
+    artistPt = math.max(6, round(S * 0.2)),
     glyphPt = math.max(6, round(S * 0.26)),
-    -- How far the text block may reach above and below the icons (into the padding).
-    extra = clamp((Geo.T - S) / 2 - 2, 0, S * 0.22),
+    amp = math.max(1.5, S * 0.07),               -- wave height
+    wave = math.max(14, S * 0.6),                -- wavelength
   }
   K.len = S + K.gapArt + K.textW + K.gapCtl + 2 * K.chev + K.play
   Geo.np = K
@@ -1048,13 +1049,13 @@ function NpLayout(x, artY, P)
   local art = SKIN:GetMeter('NpArt')
   art:SetX(0); art:SetY(0); art:SetW(S); art:SetH(S)
 
-  -- Song and artist at the top of the text block, the progress bar at its foot.
-  local top, bottom = artY - K.extra, artY + S + K.extra
+  -- Song name level with the top of the art, the progress bar level with its foot and
+  -- the artist evenly between them (offsets measured on screen; they follow the icon size).
   local tx = x + S + K.gapArt
-  npShow('NpHit', x, top, S + K.gapArt + K.textW, bottom - top)
-  npShow('NpTitle', tx, top - 2)
-  npShow('NpArtist', tx, top - 2 + K.titlePt * 1.55)
-  State.npProg = { x = tx + 1, y = bottom - 4, w = K.textW - 2 }
+  npShow('NpHit', x, artY, S + K.gapArt + K.textW, S)
+  npShow('NpTitle', tx, artY - round(K.titlePt * 0.4))
+  npShow('NpArtist', tx, artY + round(S * 0.34))
+  State.npProg = { x = tx + 1, y = artY + S - math.ceil(K.amp) - 1, w = K.textW - 2 }
   NpProgress()
 
   -- Buttons: < (play) >
@@ -1110,8 +1111,8 @@ function NpProgress()
   local pos = Np.pos
   if Np.status == 'playing' then pos = pos + (os.time() - Np.t) end
   local played = round(p.w * clamp(pos / Np.dur, 0, 1) * 2) / 2
-  local S = Cfg.S
-  local amp = math.max(1.5, S * 0.07)
+  local K = Geo.np
+  local amp = K.amp
   local pad = 3
   local h = math.ceil(2 * amp + 6)
 
@@ -1123,7 +1124,7 @@ function NpProgress()
     SKIN:Bang('!Move', tostring(X), tostring(Y), waveConfig())
   end
   local key = string.format('Set(%d,%d,%d,%.1f,%d,%.2f,%.2f,\'%s\')', p.w, h, pad, played,
-    Np.status == 'playing' and 1 or 0, amp, math.max(8, S * 0.33), var('LabelTextColor', '250,250,250'))
+    Np.status == 'playing' and 1 or 0, amp, K.wave, var('LabelTextColor', '250,250,250'))
   if key ~= State.waveKey then
     State.waveKey = key
     SKIN:Bang('!CommandMeasure', 'WaveScript', key, waveConfig())
