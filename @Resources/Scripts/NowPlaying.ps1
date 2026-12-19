@@ -17,8 +17,14 @@
   (<Root>\NowPlaying) stacked just above the dock. Clicking the dock brings the dock's
   window forward; without this the dock would then cover it and the wave or bars would
   look faded through the dock's background.
+
+  With -Windows 1 it also writes <Dir>\windows.txt every second: the programs (process
+  names) that have a window open, as the taskbar shows them. The dock uses it for the
+  running dots, so an app that keeps running in the background after its window is closed
+  (Chrome, Spotify, Discord...) loses its dot. With -Media 0 the song is not read: the
+  helper then only does this.
 #>
-param([Parameter(Mandatory = $true)][string]$Dir, [string]$Root = '')
+param([Parameter(Mandatory = $true)][string]$Dir, [string]$Root = '', [int]$Media = 1, [int]$Windows = 0)
 
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force -Path $Dir | Out-Null
@@ -27,8 +33,9 @@ New-Item -ItemType Directory -Force -Path $Dir | Out-Null
 $mutex = New-Object System.Threading.Mutex($false, 'Local\QuantumDock2-NowPlaying')
 try { if (-not $mutex.WaitOne(4000)) { exit } } catch [System.Threading.AbandonedMutexException] { }
 
-Add-Type -AssemblyName System.Runtime.WindowsRuntime
 Add-Type -AssemblyName System.Drawing
+if ($Media) {
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
 $null = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
 
@@ -50,8 +57,10 @@ $mgrType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManag
 $manager = Wait-WinRT ($mgrType::RequestAsync()) $mgrType
 $propsType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties]
 $streamType = [Windows.Storage.Streams.IRandomAccessStreamWithContentType]
+}
 
 $statePath = Join-Path $Dir 'state.txt'
+$windowsPath = Join-Path $Dir 'windows.txt'
 $cmdPath = Join-Path $Dir 'cmd.txt'
 $alivePath = Join-Path $Dir 'alive.txt'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -112,6 +121,36 @@ public static class QDStack {
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int ht, uint f);
+    delegate bool EnumProc(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr h);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int size);
+    static System.Collections.Generic.Dictionary<uint, string> names = new System.Collections.Generic.Dictionary<uint, string>();
+    // Process names (lower case, no ".exe") that have a window the taskbar would show:
+    // visible, not owned by another window, not a tool window, not cloaked, with a title.
+    public static string TaskbarApps() {
+        var found = new System.Collections.Generic.SortedSet<string>();
+        var seen = new System.Collections.Generic.HashSet<uint>();
+        EnumWindows((h, l) => {
+            if (!IsWindowVisible(h) || GetWindow(h, 4) != IntPtr.Zero) return true;     // GW_OWNER
+            int ex = GetWindowLong(h, -20);
+            if ((ex & 0x80) != 0 && (ex & 0x40000) == 0) return true;                   // tool window, not app window
+            int cloaked; if (DwmGetWindowAttribute(h, 14, out cloaked, 4) == 0 && cloaked != 0) return true;
+            if (GetWindowTextLength(h) == 0) return true;
+            uint pid; GetWindowThreadProcessId(h, out pid);
+            if (!seen.Add(pid)) return true;
+            string n;
+            if (!names.TryGetValue(pid, out n)) {
+                try { n = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant(); } catch { n = ""; }
+                names[pid] = n;
+            }
+            if (n != "") found.Add(n);
+            return true;
+        }, IntPtr.Zero);
+        if (names.Count > 500) names.Clear();
+        return string.Join("\r\n", found);
+    }
     static IntPtr dock, over;
     static void Find(string root) {
         const string cls = "RainmeterMeterWindow";
@@ -134,6 +173,7 @@ public static class QDStack {
 '@
 
 $last = ''; $lastWrite = 0; $songKey = $null; $art = $null
+$lastWin = $null; $lastWinWrite = 0; $nextWin = [DateTime]::MinValue
 $nextPoll = [DateTime]::MinValue
 while ($true) {
     $now = Get-Date
@@ -146,7 +186,7 @@ while ($true) {
     if (Test-Path $cmdPath) {
         try { $cmd = ([IO.File]::ReadAllText($cmdPath)).Trim(); Remove-Item $cmdPath -Force } catch { $cmd = $null }
     }
-    if ($cmd) {
+    if ($cmd -and $Media) {
         try {
             $s = Get-Session
             if ($s) {
@@ -162,7 +202,17 @@ while ($true) {
         $nextPoll = [DateTime]::MinValue
     }
 
-    if ($now -ge $nextPoll) {
+    if ($Windows -and $now -ge $nextWin) {
+        $nextWin = $now.AddSeconds(1)
+        try {
+            $apps = [QDStack]::TaskbarApps(); $t = Get-UnixTime
+            if ($apps -ne $lastWin -or ($t - $lastWinWrite) -ge 4) {
+                [IO.File]::WriteAllText($windowsPath, "t=$t`r`n$apps`r`n", $utf8); $lastWin = $apps; $lastWinWrite = $t
+            }
+        } catch { }
+    }
+
+    if ($Media -and $now -ge $nextPoll) {
         $nextPoll = $now.AddSeconds(1)
         $title = ''; $artist = ''; $status = 'none'; $pos = 0; $dur = 0; $canPrev = 1; $canNext = 1
         try {

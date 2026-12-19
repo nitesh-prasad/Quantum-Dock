@@ -62,6 +62,8 @@ Process=chrome.exe                        (optional)
   Websites and shell commands need an Icon. Valid types: png, jpg, bmp, gif, tif, ico.
 - Args: extra arguments for the program.
 - Process: process name for the "running" dot. Defaults to the program's file name.
+  The dot shows while that program has a window open, so apps that keep running in
+  the background after you close them (Chrome, Spotify, Discord...) lose their dot.
   Use Process=none to never show a dot for this item.
 
 To add a divider between groups:

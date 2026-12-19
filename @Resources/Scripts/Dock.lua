@@ -403,6 +403,20 @@ local function buildInclude()
       end
     end
   end
+  if Cfg.np or Cfg.dots then
+    -- Background helper (Scripts\NowPlaying.ps1): reads the song for Now playing, and lists
+    -- the apps that have a window open, for the running dots.
+    w('[NpHelper]')
+    w('Measure=Plugin')
+    w('Plugin=RunCommand')
+    w('Program=powershell.exe')
+    w('Parameter=-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "#@#Scripts\\NowPlaying.ps1" -Dir "' .. NpDir()
+      .. '" -Root "#SKINSPATH##ROOTCONFIG#" -Media ' .. (Cfg.np and 1 or 0) .. ' -Windows ' .. (Cfg.dots and 1 or 0))
+    w('State=Hide')
+    w('OutputType=UTF8')
+    w('Timeout=-1')
+    w('')
+  end
   if Cfg.np then
     local K = Geo.np
     local function m(name, lines)
@@ -413,15 +427,6 @@ local function buildInclude()
       w('')
     end
     w('; ---- Now playing ----')
-    w('[NpHelper]')
-    w('Measure=Plugin')
-    w('Plugin=RunCommand')
-    w('Program=powershell.exe')
-    w('Parameter=-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "#@#Scripts\\NowPlaying.ps1" -Dir "' .. NpDir() .. '" -Root "#SKINSPATH##ROOTCONFIG#"')
-    w('State=Hide')
-    w('OutputType=UTF8')
-    w('Timeout=-1')
-    w('')
     m('NpSep', { 'Meter=Image', 'SolidColor=#IndicatorColor#,90', 'W=1', 'H=1' })
     m('NpMask', { '; Rounds the corners of the album art below.', 'Meter=Shape',
       'Shape=Rectangle 0,0,1,1 | StrokeWidth 0 | Fill Color 255,255,255,255' })
@@ -572,6 +577,7 @@ function Start()
 
   if Cfg.np then NpStart()
   else SKIN:Bang('!DeactivateConfig', SKIN:GetVariable('ROOTCONFIG') .. '\\NowPlaying') end
+  if Cfg.np or Cfg.dots then HelperStart() end
   Update()
   Layout()
   if Cfg.autoHide then
@@ -642,14 +648,21 @@ function CheckSide(force)
   if not State.running then Layout() end
 end
 
+-- "chrome.exe" -> "chrome", as the helper lists programs.
+local function procKey(p) return (p:lower():gsub('^.*[\\/]', ''):gsub('%.exe$', '')) end
+
 -- Called every skin update (once a second): running indicators, late icons, dock side.
 function Update()
   if State.needRefresh or not Meters.bg then return 0 end
   CheckSide(false)
   local changed = false
+  HelperTick()
   for i, it in ipairs(Items) do
     if it.runMeasure then
-      local r = it.runMeasure:GetValue() > 0
+      -- Running = has a window open (helper's list); else the process is running at all.
+      local r
+      if State.winSet then r = State.winSet[procKey(it.process)] == true
+      else r = it.runMeasure:GetValue() > 0 end
       if r ~= it.isRunning then it.isRunning = r; changed = true end
     end
     if it.extract and not it.iconSet then
@@ -941,10 +954,43 @@ function NpStart()
   SKIN:Bang('!ActivateConfig', waveConfig(), Cfg.horizontal and 'Wave.ini' or 'Bars.ini')
   Np.meters = {}
   for _, name in ipairs(NP_METERS) do Np.meters[name] = SKIN:GetMeter(name) end
+end
+
+-- Starts the background helper (song for Now playing, open windows for the running dots).
+function HelperStart()
+  State.helperOn = true
   NpKeepAlive(true)
   State.npLaunch = os.time()
   SKIN:Bang('!CommandMeasure', 'NpHelper', 'Run')
 end
+
+-- Once a second: keeps the helper alive and reads which apps have a window open. Without a
+-- fresh list (helper starting or stopped) the dots fall back to "the process is running".
+function HelperTick()
+  if not State.helperOn then return end
+  NpKeepAlive(false)
+  if not Cfg.dots then return end
+  local data = readFile(NpDir() .. '\\windows.txt')
+  local t, set = nil, {}
+  if data then
+    for line in data:gmatch('[^\r\n]+') do
+      local v = line:match('^t=(%d+)$')
+      if v then t = tonumber(v) else set[line:lower()] = true end
+    end
+  end
+  local now = os.time()
+  if t and now - t < 10 then
+    State.winSet = set
+  else
+    State.winSet = nil
+    -- Now playing restarts a stopped helper itself (NpPoll); otherwise do it here.
+    if not Cfg.np and now - (State.npLaunch or 0) > 20 then
+      State.npLaunch = now
+      SKIN:Bang('!CommandMeasure', 'NpHelper', 'Run')
+    end
+  end
+end
+
 
 -- Tells the helper the dock still wants it; the helper exits when this stops.
 function NpKeepAlive(force)
