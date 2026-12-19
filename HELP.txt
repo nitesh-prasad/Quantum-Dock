@@ -29,7 +29,7 @@
 - A dot appears under apps that are running.
 - The dock snaps to any screen edge and can auto-hide.
 - Rounded, translucent background with gradient and border.
-- Now playing: shows the song from Spotify, browsers and most other players.
+- Now playing: the song from Spotify, browsers and most other players, on the dock.
 
 
 >>> Adding and removing apps
@@ -76,18 +76,17 @@ Items appear on the dock in the order they are listed.
 
 Shows the music that is playing in Spotify, Chrome, Edge, Apple Music, VLC and
 most other players (anything that shows up in Windows' own media controls).
-Choose a style in Settings > General > Now playing:
-- Tile: the album art as an icon at the end of the dock. Hover for the song and
-  artist, click to play or pause, scroll the mouse wheel for next or previous song.
-- Card: album art, song, artist, a progress bar and previous / play / next buttons.
-  The card's colour follows the album art. Cards need a Top or Bottom dock; on a
-  Left or Right dock the tile is shown instead.
-- Off: nothing extra runs.
-The tile or card only appears while a player has a song open, and goes away when
-the player closes. A small helper (Scripts\NowPlaying.ps1) runs hidden while it is
-turned on; it stops by itself when the dock closes or Now playing is turned off.
-Some players have no previous or next song (for example a single file); those
-buttons are dimmed. Players that do not report the song length show no progress bar.
+Turn it on in Settings > General > Now playing. It needs a Top or Bottom dock.
+
+After your apps the dock shows the album art, the song and artist, a wavy
+progress bar and < play/pause > buttons. Click the art or the song to play or
+pause, or scroll the mouse wheel over it for the next or previous song.
+- The progress bar waves while music plays and goes flat while paused.
+- It only appears while a player has a song open, and goes away when the player closes.
+- Some players have no previous or next song (for example a single file); those
+  buttons are dimmed. Players that do not report the song length show no progress bar.
+- A small helper (Scripts\NowPlaying.ps1) runs hidden while it is turned on; it
+  stops by itself when the dock closes or Now playing is turned off.
 
 
 >>> Settings

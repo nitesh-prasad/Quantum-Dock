@@ -7,7 +7,7 @@
 
       title, artist, status (playing / paused / none), pos and dur (seconds),
       prev and next (1 when the player allows that button),
-      t (time written, Unix seconds), art (album art PNG), color (album art tint r,g,b)
+      t (time written, Unix seconds), art (album art PNG)
 
   The dock asks for play/pause, next and previous by writing the word to <Dir>\cmd.txt.
   The dock writes <Dir>\alive.txt every few seconds; when that stops (the dock was closed,
@@ -64,7 +64,7 @@ function Get-Session {
     $all | Select-Object -First 1
 }
 
-# Saves the album art as a square PNG and returns its path and a tint colour taken from it.
+# Saves the album art as a square PNG and returns its path.
 $artCounter = 0
 function Save-Art($thumb) {
     if (-not $thumb) { return $null }
@@ -88,23 +88,12 @@ function Save-Art($thumb) {
         $g.DrawImage($src, (New-Object System.Drawing.Rectangle(0, 0, $out, $out)), (New-Object System.Drawing.Rectangle($sx, $sy, $side, $side)), 'Pixel')
         $g.Dispose()
 
-        # Tint: average colour, weighted towards the most colourful pixels.
-        $small = New-Object System.Drawing.Bitmap($bmp, 16, 16)
-        $r = 0.0; $gr = 0.0; $b = 0.0; $wsum = 0.0
-        for ($y = 0; $y -lt 16; $y++) { for ($x = 0; $x -lt 16; $x++) {
-            $c = $small.GetPixel($x, $y)
-            $w = 0.05 + $c.GetSaturation() * $c.GetBrightness()
-            $r += $c.R * $w; $gr += $c.G * $w; $b += $c.B * $w; $wsum += $w
-        } }
-        $small.Dispose()
-        $color = '{0},{1},{2}' -f [int]($r / $wsum), [int]($gr / $wsum), [int]($b / $wsum)
-
         # A new file name each time, so Rainmeter never shows a cached older picture.
         $script:artCounter = ($script:artCounter + 1) % 4
         $path = Join-Path $Dir ("art{0}.png" -f $script:artCounter)
         $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
         $bmp.Dispose()
-        return @{ Path = $path; Color = $color }
+        return $path
     } finally { $src.Dispose(); $mem.Dispose() }
 }
 
@@ -176,8 +165,7 @@ while ($true) {
             "status=$status"
             "title=$($title -replace '[\r\n]', ' ')"
             "artist=$($artist -replace '[\r\n]', ' ')"
-            "art=$(if ($art) { $art.Path })"
-            "color=$(if ($art) { $art.Color })"
+            "art=$art"
             [string]::Format($inv, 'dur={0:0}', $dur)
             "prev=$canPrev"
             "next=$canNext"
