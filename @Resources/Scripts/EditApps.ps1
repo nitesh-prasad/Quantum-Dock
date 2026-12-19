@@ -437,6 +437,12 @@ function New-QDAppFromFile([string]$file) {
 
 $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
 
+# The Quantum Dock icon in the title bar and taskbar (instead of PowerShell's).
+try {
+    $iconPath = Join-Path $Resources 'Images\System\quantum-dock.ico'
+    if (Test-Path -LiteralPath $iconPath) { $window.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create((New-Object Uri $iconPath)) }
+} catch { }
+
 # Dark title bar to match the window (Windows draws it light unless asked). Windows 11 also
 # takes the exact background colour; older Windows 10 builds just ignore what they lack.
 Add-Type -Namespace QD -Name Dwm -MemberDefinition '[DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);'
