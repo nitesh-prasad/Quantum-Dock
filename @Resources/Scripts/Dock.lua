@@ -258,16 +258,15 @@ local function npGeometry()
   if Cfg.horizontal then
     K.len = S + K.gapArt + K.textW + K.gapCtl + 2 * K.chev + K.play
   else
-    -- Left/Right dock: < (play) > in a row under the art, as wide as the dock allows.
-    K.play = math.max(16, round(S * 0.7))
-    K.chev = math.max(12, round(S * 0.4))
-    local room = Geo.T - 4
-    if K.play + 2 * K.chev > room then
-      local f = room / (K.play + 2 * K.chev)
-      K.play, K.chev = math.floor(K.play * f), math.floor(K.chev * f)
-    end
+    -- Left/Right dock: under the art, an audio visualizer and then < (play) >, both no
+    -- wider than the icons so they stay inside the dock's padding.
+    K.play = math.max(12, round(S * 0.52))
+    K.chev = math.max(8, math.floor((S - K.play) / 2))
+    K.glyphPt = math.max(5, round(S * 0.17))
+    K.vizW = round(S * 0.62)
+    K.vizH = round(S * 0.55)
     K.gapCtl = math.max(4, round(S * 0.2))
-    K.len = S + K.gapCtl + K.play
+    K.len = S + K.gapCtl + K.vizH + K.gapCtl + K.play
   end
   Geo.np = K
 end
@@ -938,7 +937,8 @@ local function waveConfig() return SKIN:GetVariable('ROOTCONFIG') .. '\\NowPlayi
 
 function NpStart()
   -- The moving wave is drawn in its own small window, so each frame only redraws that strip.
-  SKIN:Bang('!ActivateConfig', waveConfig(), 'Wave.ini')
+  -- Top/Bottom: the moving progress wave; Left/Right: the audio visualizer.
+  SKIN:Bang('!ActivateConfig', waveConfig(), Cfg.horizontal and 'Wave.ini' or 'Bars.ini')
   Np.meters = {}
   for _, name in ipairs(NP_METERS) do Np.meters[name] = SKIN:GetMeter(name) end
   NpKeepAlive(true)
@@ -1222,9 +1222,10 @@ function NpLayout(x, artY, P)
     for _, name in ipairs({ 'NpTitle', 'NpArtist', 'NpTitleOld', 'NpArtistOld' }) do Np.meters[name]:Hide() end
     if State.npFade then NpFadeApply(math.min(1, State.npFade)) else SKIN:GetMeter('NpArtOld'):Hide() end
     State.npProg = nil
-    NpWaveShow(false)
     local cx = x + S / 2
-    cy = artY + S + K.gapCtl + K.play / 2
+    State.npViz = { x = cx - K.vizW / 2, y = artY + S + K.gapCtl }
+    NpBars()
+    cy = artY + S + K.gapCtl + K.vizH + K.gapCtl + K.play / 2
     centers = { cx - K.play / 2 - K.chev / 2, cx, cx + K.play / 2 + K.chev / 2 }
     NpButtons(centers, cy)
     return
@@ -1299,7 +1300,35 @@ function NpWaveReady()
   if not State.npWaveOn then NpWaveShow(false) end
 end
 
+-- Left/Right dock: places the visualizer window (NowPlaying\Bars.ini) between the art and
+-- the buttons and tells it whether music is playing.
+function NpBars()
+  local p = State.npViz
+  if not Cfg.np then return end
+  if not p or Np.status == 'none' or State.npP < 0.85 or State.hiddenApplied or State.hideT == 1 then
+    NpWaveShow(false)
+    return
+  end
+  local K = Geo.np
+  local pad = 2
+  local wx = tonumber(SKIN:ReplaceVariables('#CURRENTCONFIGX#')) or 0
+  local wy = tonumber(SKIN:ReplaceVariables('#CURRENTCONFIGY#')) or 0
+  local X, Y = round(wx + p.x - pad), round(wy + p.y - pad)
+  if X ~= State.waveX or Y ~= State.waveY then
+    State.waveX, State.waveY = X, Y
+    SKIN:Bang('!Move', tostring(X), tostring(Y), waveConfig())
+  end
+  local key = string.format('Set(%d,%d,%d,%d,\'%s\')', K.vizW, K.vizH, pad,
+    Np.status == 'playing' and 1 or 0, var('LabelTextColor', '250,250,250'))
+  if key ~= State.waveKey then
+    State.waveKey = key
+    SKIN:Bang('!CommandMeasure', 'BarsScript', key, waveConfig())
+  end
+  NpWaveShow(true)
+end
+
 function NpProgress()
+  if not Cfg.horizontal then return NpBars() end
   local p = State.npProg
   if not Cfg.np then return end
   if not p or Np.dur <= 0 or State.npP < 0.85 or State.hiddenApplied or State.hideT == 1 then

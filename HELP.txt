@@ -80,12 +80,14 @@ Turn it on in Settings > General > Now playing.
 
 On a Top or Bottom dock, after your apps the dock shows the album art, the song
 and artist, a wavy progress bar and < play/pause > buttons. On a Left or Right
-dock it shows the album art with < play/pause > under it; hover the art to see
-the song and artist. Click the art or the song to play or
+dock it shows the album art, a small audio visualizer and < play/pause > under
+it; hover the art to see the song and artist. The visualizer follows what the PC
+is playing and adjusts to the volume by itself. Click the art or the song to play or
 pause, or scroll the mouse wheel over it for the next or previous song.
 - The progress bar is a flowing wave while music plays and goes flat while paused.
-  The wave is drawn in its own tiny window over the dock (Quantum Dock 2\NowPlaying),
-  which the dock opens and closes by itself; there is no need to load it.
+  The wave and the visualizer are drawn in their own tiny window over the dock
+  (Quantum Dock 2\NowPlaying), which the dock opens and closes by itself; there is
+  no need to load it.
 - It only appears while a player has a song open, and goes away when the player closes.
 - Some players have no previous or next song (for example a single file); those
   buttons are dimmed. Players that do not report the song length show no progress bar.
