@@ -213,8 +213,9 @@ local function readConfig()
   Cfg.borderOpacity = clamp(num('BorderOpacity', 50), 0, 255)
   Cfg.pad = { top = num('PadTop', 10), right = num('PadRight', 14), bottom = num('PadBottom', 10), left = num('PadLeft', 14) }
   -- Now playing: album art, song, artist, a wave progress bar and buttons, drawn on the
-  -- dock after the apps. It needs the room of a Top or Bottom dock.
-  Cfg.np = num('NowPlaying', 0) == 1 and Cfg.horizontal
+  -- dock after the apps. On a Left or Right dock: the art with the buttons under it, and
+  -- the song shown on hover.
+  Cfg.np = num('NowPlaying', 0) == 1
   ApplyEdge(edge)
 end
 
@@ -254,7 +255,20 @@ local function npGeometry()
     amp = math.max(1.2, S * 0.056),              -- wave height
     wave = math.max(10, S * 0.42),               -- wavelength
   }
-  K.len = S + K.gapArt + K.textW + K.gapCtl + 2 * K.chev + K.play
+  if Cfg.horizontal then
+    K.len = S + K.gapArt + K.textW + K.gapCtl + 2 * K.chev + K.play
+  else
+    -- Left/Right dock: < (play) > in a row under the art, as wide as the dock allows.
+    K.play = math.max(16, round(S * 0.7))
+    K.chev = math.max(12, round(S * 0.4))
+    local room = Geo.T - 4
+    if K.play + 2 * K.chev > room then
+      local f = room / (K.play + 2 * K.chev)
+      K.play, K.chev = math.floor(K.play * f), math.floor(K.chev * f)
+    end
+    K.gapCtl = math.max(4, round(S * 0.2))
+    K.len = S + K.gapCtl + K.play
+  end
   Geo.np = K
 end
 
@@ -860,6 +874,26 @@ local function setRect(m, x, y, w, h)
   m:SetX(round(x)); m:SetY(round(y)); m:SetW(math.max(1, round(w))); m:SetH(math.max(1, round(h)))
 end
 
+-- Shortens text with "…" until the label shows it within maxW pixels (measured with the
+-- label meter itself, so the font is exactly right). Keeps whole UTF-8 characters.
+function npFitLabel(text, maxW)
+  local function width(t)
+    SKIN:Bang('!SetOption', 'Label', 'Text', t)
+    SKIN:Bang('!UpdateMeter', 'Label')
+    return Meters.label:GetW()
+  end
+  if text == '' or width(text) <= maxW then return text end
+  local starts = {}
+  for pos in text:gmatch('()[%z\1-\127\194-\244][\128-\191]*') do starts[#starts + 1] = pos end
+  local lo, hi = 0, #starts - 1          -- number of characters kept
+  while lo < hi do
+    local mid = math.floor((lo + hi + 1) / 2)
+    if width(text:sub(1, starts[mid + 1] - 1) .. '\226\128\166') <= maxW then lo = mid else hi = mid - 1 end
+  end
+  local kept = (lo > 0) and text:sub(1, starts[lo + 1] - 1):gsub('%s+$', '') or ''
+  return kept .. '\226\128\166'
+end
+
 local function gauss(d) if d > 3 then return 0 end return math.exp(-d * d / 2) end
 
 -- Outline of a rectangle whose four corners each have their own radius, as a Shape meter path.
@@ -1020,9 +1054,16 @@ function NpApply()
   if cur and State.npP >= 0.85 and not State.hiddenApplied then
     local textChanged = cur.title ~= Np.title or cur.artist ~= Np.artist
     local artChanged = cur.art ~= artPath
+    if not Cfg.horizontal then textChanged = false end    -- no text on a Left/Right dock
     if textChanged or artChanged then NpFadeStart(cur, textChanged, artChanged) end
   end
   State.npCur = { title = Np.title, artist = Np.artist, art = artPath }
+  -- Hover label (Left/Right dock).
+  local it = Items[Geo.npIndex]
+  if it then
+    it.name = Np.title
+    if State.labelFor == Geo.npIndex then State.labelFor = nil end
+  end
   SKIN:Bang('!SetOption', 'NpArt', 'ImageName', artPath)
   SKIN:Bang('!SetOption', 'NpTitle', 'Text', Np.title)
   SKIN:Bang('!SetOption', 'NpArtist', 'Text', Np.artist)
@@ -1115,7 +1156,8 @@ end
 -- The now-playing part does not magnify, so hovering it settles the icons.
 function NpEnter()
   State.npHover = true
-  State.hovered = nil
+  -- On a Left/Right dock the song is shown as a label, like app names.
+  State.hovered = (not Cfg.horizontal) and Geo.npIndex or nil
   State.At = 0
   if not State.entered then DockEnter() end
   Kick()
@@ -1123,6 +1165,10 @@ end
 
 function NpLeave()
   State.npHover = false
+  if State.hovered == Geo.npIndex then
+    State.hovered = nil
+    Kick()
+  end
 end
 
 local function npAllowed(k)
@@ -1132,6 +1178,7 @@ end
 function NpButton(k, over)
   if over then
     NpEnter()
+    if State.hovered == Geo.npIndex then State.hovered = nil end
     State.npBtn = npAllowed(k) and k or nil
   elseif State.npBtn == k then
     State.npBtn = nil
@@ -1168,6 +1215,21 @@ function NpLayout(x, artY, P)
     art:SetX(0); art:SetY(0); art:SetW(S); art:SetH(S)
   end
 
+  local centers, cy
+  if not Cfg.horizontal then
+    -- Left/Right dock: just the art (hover it for the song) and the buttons under it.
+    npShow('NpHit', x, artY, S, S)
+    for _, name in ipairs({ 'NpTitle', 'NpArtist', 'NpTitleOld', 'NpArtistOld' }) do Np.meters[name]:Hide() end
+    if State.npFade then NpFadeApply(math.min(1, State.npFade)) else SKIN:GetMeter('NpArtOld'):Hide() end
+    State.npProg = nil
+    NpWaveShow(false)
+    local cx = x + S / 2
+    cy = artY + S + K.gapCtl + K.play / 2
+    centers = { cx - K.play / 2 - K.chev / 2, cx, cx + K.play / 2 + K.chev / 2 }
+    NpButtons(centers, cy)
+    return
+  end
+
   -- Song name level with the top of the art, the progress bar level with its foot and
   -- the artist evenly between them (offsets measured on screen; they follow the icon size).
   local tx = x + S + K.gapArt
@@ -1189,9 +1251,15 @@ function NpLayout(x, artY, P)
   NpProgress()
 
   -- Buttons: < (play) >
-  local cy = artY + S / 2
+  cy = artY + S / 2
   local bx = tx + K.textW + K.gapCtl
-  local centers = { bx + K.chev / 2, bx + K.chev + K.play / 2, bx + K.chev + K.play + K.chev / 2 }
+  centers = { bx + K.chev / 2, bx + K.chev + K.play / 2, bx + K.chev + K.play + K.chev / 2 }
+  NpButtons(centers, cy)
+end
+
+-- Places < (play) > with their centres at centers[1..3], all at height cy.
+function NpButtons(centers, cy)
+  local K = Geo.np
   for k, name in ipairs({ 'NpPrev', 'NpPlay', 'NpNext' }) do npShow(name, centers[k], cy) end
   local tc = var('LabelTextColor', '250,250,250')
   SKIN:Bang('!SetOption', 'NpRing', 'Shape',
@@ -1344,6 +1412,9 @@ function Layout()
     elseif it.np then
       local x, y = toCanvas(v - len[i] / 2, len[i], EM - sink + padEdge, S)
       NpLayout(x, y, P)
+      if State.hovered == i and P >= 0.85 then
+        labelItem = { i = i, v = v - len[i] / 2 + S / 2, top = EM - sink + padEdge + S, np = true }
+      end
     elseif it.sep then
       local L = S * 0.7
       local x, y, w, h = toCanvas(v - 0.5, 1, EM - sink + padEdge + (S - L) / 2, L)
@@ -1374,14 +1445,24 @@ function Layout()
   end
 
   -- Label
-  local showLabel = Cfg.labels and labelItem and not State.hiddenApplied
-    and (not Cfg.magnify or State.A > 0.55)
+  -- The song label (Left/Right dock) shows even with app names turned off: there is
+  -- nowhere else to read it.
+  local showLabel = labelItem and not State.hiddenApplied
+    and (labelItem.np or (Cfg.labels and (not Cfg.magnify or State.A > 0.55)))
   if showLabel then
     local it = Items[labelItem.i]
     if State.labelFor ~= labelItem.i then
       State.labelFor = labelItem.i
       Meters.label:Show()
-      SKIN:Bang('!SetOption', 'Label', 'Text', it.name)
+      if labelItem.np then
+        -- Song on the first line, artist on the second, each shortened with "…" to fit.
+        local maxW = Geo.labelSpace - LABEL_PAD_X * 2 - 12
+        local lines = { npFitLabel(Np.title, maxW) }
+        if Np.artist ~= '' then lines[2] = npFitLabel(Np.artist, maxW) end
+        SKIN:Bang('!SetOption', 'Label', 'Text', table.concat(lines, '#CRLF#'))
+      else
+        SKIN:Bang('!SetOption', 'Label', 'Text', it.name)
+      end
     end
     -- Measure the text only after the meter is visible and updated; a hidden meter
     -- reports a stale size. Keep animating until the measured size stops changing.

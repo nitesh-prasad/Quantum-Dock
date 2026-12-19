@@ -76,10 +76,12 @@ Items appear on the dock in the order they are listed.
 
 Shows the music that is playing in Spotify, Chrome, Edge, Apple Music, VLC and
 most other players (anything that shows up in Windows' own media controls).
-Turn it on in Settings > General > Now playing. It needs a Top or Bottom dock.
+Turn it on in Settings > General > Now playing.
 
-After your apps the dock shows the album art, the song and artist, a wavy
-progress bar and < play/pause > buttons. Click the art or the song to play or
+On a Top or Bottom dock, after your apps the dock shows the album art, the song
+and artist, a wavy progress bar and < play/pause > buttons. On a Left or Right
+dock it shows the album art with < play/pause > under it; hover the art to see
+the song and artist. Click the art or the song to play or
 pause, or scroll the mouse wheel over it for the next or previous song.
 - The progress bar is a flowing wave while music plays and goes flat while paused.
   The wave is drawn in its own tiny window over the dock (Quantum Dock 2\NowPlaying),

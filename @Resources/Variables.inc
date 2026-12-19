@@ -31,7 +31,7 @@ AutoHideDelay=700
 LaunchBounce=1
 ; Keep the dock above other windows (1) or let windows cover it (0)
 AlwaysOnTop=1
-; Now playing (Top or Bottom dock): show the song from Spotify, browsers and most other players (1) or not (0).
+; Now playing: show the song from Spotify, browsers and most other players (1) or not (0).
 NowPlaying=0
 
 ; ---------------- Style ----------------
