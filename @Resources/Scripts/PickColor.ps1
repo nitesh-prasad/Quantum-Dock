@@ -300,13 +300,13 @@ function Get-QDScreenColor {
   <Grid>
     <Image x:Name="Shot" Stretch="Fill"/>
     <Canvas IsHitTestVisible="False">
-      <Border x:Name="Loupe" Width="134" CornerRadius="8" Background="#1F1C27" BorderBrush="#433D52" BorderThickness="1" Padding="6">
+      <Border x:Name="Loupe" Width="180" CornerRadius="8" Background="#1F1C27" BorderBrush="#433D52" BorderThickness="1" Padding="6">
         <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.6"/></Border.Effect>
         <StackPanel>
-          <Grid Width="121" Height="121" ClipToBounds="True">
-            <Image x:Name="Zoom" Width="121" Height="121" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
-            <Rectangle Width="13" Height="13" Stroke="White" StrokeThickness="1.5"/>
-            <Rectangle Width="15" Height="15" Stroke="Black" StrokeThickness="1" Opacity="0.6"/>
+          <Grid Width="165" Height="165" ClipToBounds="True">
+            <Image x:Name="Zoom" Width="165" Height="165" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+            <Rectangle Width="17" Height="17" Stroke="White" StrokeThickness="1.5"/>
+            <Rectangle Width="19" Height="19" Stroke="Black" StrokeThickness="1" Opacity="0.6"/>
           </Grid>
           <DockPanel Margin="0,6,0,0">
             <Border x:Name="Chip" Width="16" Height="16" CornerRadius="3" BorderBrush="#433D52" BorderThickness="1" Margin="0,0,6,0"/>
@@ -345,8 +345,8 @@ function Get-QDScreenColor {
         $o.HexText.Text = '#{0:X2}{1:X2}{2:X2}   {0},{1},{2}' -f $c.R, $c.G, $c.B
         # Beside the cursor, flipped near the right and bottom edges.
         $lx = $pt.X + 22; $ly = $pt.Y + 22
-        if ($lx + 140 -gt $ov.ActualWidth) { $lx = $pt.X - 156 }
-        if ($ly + 160 -gt $ov.ActualHeight) { $ly = $pt.Y - 176 }
+        if ($lx + 186 -gt $ov.ActualWidth) { $lx = $pt.X - 202 }
+        if ($ly + 208 -gt $ov.ActualHeight) { $ly = $pt.Y - 224 }
         [System.Windows.Controls.Canvas]::SetLeft($o.Loupe, $lx); [System.Windows.Controls.Canvas]::SetTop($o.Loupe, $ly)
     })
     $ov.Add_MouseLeftButtonUp({
