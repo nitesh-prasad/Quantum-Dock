@@ -236,7 +236,7 @@ function New-QDAppFromFile([string]$file) {
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Quantum Dock 2 - Manage apps" Width="980" Height="720" MinWidth="800" MinHeight="560"
+        Title="Quantum Dock 2 - Manage apps" Width="980" Height="720" MinWidth="800" MinHeight="600"
         WindowStartupLocation="CenterScreen" Background="#1F1C27" Foreground="#F2F0F7"
         FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True">
   <Window.Resources>
@@ -372,12 +372,13 @@ function New-QDAppFromFile([string]$file) {
     </DockPanel>
 
     <!-- Details -->
-    <ScrollViewer Grid.Column="2" Grid.Row="0" VerticalScrollBarVisibility="Auto">
-      <StackPanel x:Name="Details">
-        <TextBlock x:Name="DetailTitle" Text="Select an app" FontSize="16" FontWeight="SemiBold"/>
-        <TextBlock x:Name="SepNote" Text="A divider draws a line between groups of icons. Drag it in the list to move it." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+    <!-- Everything is a fixed height except the preset gallery, which takes all remaining space. -->
+    <DockPanel Grid.Column="2" Grid.Row="0" x:Name="Details" LastChildFill="True">
+        <TextBlock x:Name="DetailTitle" DockPanel.Dock="Top" Text="Select an app" FontSize="16" FontWeight="SemiBold"/>
+        <TextBlock x:Name="SepNote" DockPanel.Dock="Top" Text="A divider draws a line between groups of icons. Drag it in the list to move it." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
 
-        <StackPanel x:Name="AppFields">
+        <DockPanel x:Name="AppFields" LastChildFill="True">
+          <StackPanel DockPanel.Dock="Top">
           <TextBlock Style="{StaticResource Caption}" Text="Name (shown when hovering)"/>
           <TextBox x:Name="TxtName"/>
 
@@ -416,16 +417,16 @@ function New-QDAppFromFile([string]$file) {
           </Border>
 
           <TextBlock Style="{StaticResource Caption}" Text="Or pick a preset icon"/>
-          <Border Background="#26222F" CornerRadius="8" BorderBrush="{StaticResource Line}" BorderThickness="1" Height="190">
+          </StackPanel>
+          <Border Background="#26222F" CornerRadius="8" BorderBrush="{StaticResource Line}" BorderThickness="1" MinHeight="110">
             <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="6">
               <ItemsControl x:Name="Gallery">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               </ItemsControl>
             </ScrollViewer>
           </Border>
-        </StackPanel>
-      </StackPanel>
-    </ScrollViewer>
+        </DockPanel>
+    </DockPanel>
 
     <!-- Footer -->
     <DockPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,14,0,0" LastChildFill="False">
