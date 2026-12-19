@@ -1,15 +1,18 @@
 --[[
   Quantum Dock 2 - audio visualizer (NowPlaying\Bars.ini)
   Five rounded bars that follow the loudness of five frequency bands of what the PC is
-  playing. Windows passes the sound on after the volume is applied, so the bars follow
-  loudness relative to the recent peak (automatic gain): they move the same at any volume. The dock calls Set() with the size, colour and whether music is playing.
+  playing. Windows passes the sound on after the volume is applied, and the bands differ a
+  lot in loudness, so each bar has its own automatic range: it follows the band's recent
+  loudest and quietest moments and spreads that span over the full height. The bars move
+  the same at any volume, and every bar uses its whole height. The dock calls Set() with the size, colour and whether music is playing.
   While playing, the bars update about 30 times a second; when it stops they sink to dots
   and the timer stops.
 ]]
 
 local B = { w = 0, h = 0, pad = 0, playing = false, color = '250,250,250', lv = {}, running = false,
-  peak = -100 }           -- loudest band lately, in dB (falls slowly)
-local RANGE = 30          -- dB below the recent peak that still shows as a bar
+  hi = {}, lo = {} }      -- each band's recent loudest and quietest level, in dB
+local DRIFT = 0.25        -- dB per frame that hi falls and lo rises back towards the sound
+local MIN_SPAN = 8        -- dB; a steadier band still moves, without magnifying noise
 local SILENCE = -92       -- below this there is no sound at all
 -- Which band each bar shows, left to right: the lowest band in the middle, the highest
 -- at the ends, so the bars rise and fall from the centre.
@@ -17,7 +20,7 @@ local ORDER = { 4, 2, 0, 1, 3 }
 local N = #ORDER
 
 function Initialize()
-  for i = 1, N do B.lv[i] = 0 end
+  for i = 1, N do B.lv[i], B.hi[i], B.lo[i] = 0, -100, 0 end
 end
 
 local function run(on)
@@ -63,15 +66,19 @@ function Frame()
     db[i] = (m and math.min(1, math.max(0, m:GetValue())) or 0) * 100 - 100
     if db[i] > loudest then loudest = db[i] end
   end
-  B.peak = math.max(loudest, B.peak - 0.15)
   local moving = false
   for i = 1, N do
     local target = 0
-    if B.playing and B.peak > SILENCE then
-      target = math.min(1, math.max(0, (db[i] - (B.peak - RANGE)) / RANGE))
+    if B.playing and loudest > SILENCE then
+      B.hi[i] = math.max(db[i], B.hi[i] - DRIFT)
+      B.lo[i] = math.min(db[i], B.lo[i] + DRIFT)
+      local span = math.max(MIN_SPAN, B.hi[i] - B.lo[i])
+      local lo = math.min(B.lo[i], B.hi[i] - span)
+      target = math.min(1, math.max(0, (db[i] - lo) / span))
+      target = 0.08 + 0.92 * target ^ 1.4     -- quiet moments sink low, beats stand out
     end
-    -- Rise quickly, fall more slowly, like a level meter.
-    local k = (target > B.lv[i]) and 0.55 or 0.2
+    -- Rise at once on a beat, fall quickly after it.
+    local k = (target > B.lv[i]) and 0.8 or 0.35
     B.lv[i] = B.lv[i] + (target - B.lv[i]) * k
     if B.lv[i] < 0.01 then B.lv[i] = 0 end
     if B.lv[i] > 0 then moving = true end
