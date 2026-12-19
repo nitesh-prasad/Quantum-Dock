@@ -26,6 +26,7 @@ local State = {
   npP = 0, npT = 0,         -- now playing: shown amount (0..1) and target
   npHover = false,          -- cursor is over the now-playing part
   npBtn = nil,              -- hovered button (1 previous, 2 play/pause, 3 next)
+  npWaveOn = false,         -- the wave window (NowPlaying\Wave.ini) is shown
 }
 -- Now playing: what the helper (Scripts\NowPlaying.ps1) last reported.
 local Np = { status = 'none', title = '', artist = '', art = '', dur = 0, pos = 0, t = 0 }
@@ -436,7 +437,6 @@ local function buildInclude()
     end
     text('NpTitle', K.titlePt, 255, 600)
     text('NpArtist', K.artistPt, 200, 400)
-    m('NpProg', { 'Meter=Shape', 'Shape=Rectangle 0,0,1,1 | StrokeWidth 0 | Fill Color 0,0,0,0' })
     m('NpBtnHi', { 'Meter=Shape', 'Shape=Ellipse 0,0,1 | StrokeWidth 0 | Fill Color 255,255,255,40' })
     m('NpRing', { 'Meter=Shape', 'Shape=Ellipse 0,0,1 | StrokeWidth 0 | Fill Color 0,0,0,0' })
     local btns = { { 'NpPrev', 0xE76B, 'previous', K.chev }, { 'NpPlay', 0xE768, 'playpause', K.play }, { 'NpNext', 0xE76C, 'next', K.chev } }
@@ -549,7 +549,8 @@ function Start()
     CheckSide(true)
   end
 
-  if Cfg.np then NpStart() end
+  if Cfg.np then NpStart()
+  else SKIN:Bang('!DeactivateConfig', SKIN:GetVariable('ROOTCONFIG') .. '\\NowPlaying') end
   Update()
   Layout()
   if Cfg.autoHide then
@@ -887,9 +888,13 @@ local function writeSmall(path, text)
   return true
 end
 
-local NP_METERS = { 'NpMask', 'NpHit', 'NpTitle', 'NpArtist', 'NpProg', 'NpBtnHi', 'NpRing', 'NpPrev', 'NpPlay', 'NpNext' }
+local NP_METERS = { 'NpMask', 'NpHit', 'NpTitle', 'NpArtist', 'NpBtnHi', 'NpRing', 'NpPrev', 'NpPlay', 'NpNext' }
+
+local function waveConfig() return SKIN:GetVariable('ROOTCONFIG') .. '\\NowPlaying' end
 
 function NpStart()
+  -- The moving wave is drawn in its own small window, so each frame only redraws that strip.
+  SKIN:Bang('!ActivateConfig', waveConfig(), 'Wave.ini')
   Np.meters = {}
   for _, name in ipairs(NP_METERS) do Np.meters[name] = SKIN:GetMeter(name) end
   NpKeepAlive(true)
@@ -1018,6 +1023,7 @@ end
 
 function NpHideAll()
   for _, m in pairs(Np.meters or {}) do if m then m:Hide() end end
+  NpWaveShow(false)
 end
 
 local function npShow(name, x, y, w, h)
@@ -1073,47 +1079,56 @@ function NpLayout(x, artY, P)
 end
 
 -- Progress bar in the style of Android's Material 3 wavy progress: the played part is a
--- wave (flat while paused), the rest a thin straight line. Players that report no length
--- get no bar.
+-- moving wave (flat while paused), the rest a thin straight line. It is drawn by the wave
+-- window (NowPlaying\Wave.ini), which this places over the dock. Players that report no
+-- length get no bar.
+function NpWaveShow(on)
+  if on == State.npWaveOn then return end
+  State.npWaveOn = on
+  SKIN:Bang(on and '!Show' or '!Hide', waveConfig())
+  if on then SKIN:Bang('!ZPos', Cfg.onTop and '1' or '0', waveConfig()) end
+end
+
+-- The wave window has just loaded: send it everything again.
+function NpWaveReady()
+  State.waveKey, State.waveX, State.waveY, State.npWaveOn = nil, nil, nil, nil
+  SKIN:Bang('!ClickThrough', '1', waveConfig())
+  SKIN:Bang('!Draggable', '0', waveConfig())
+  SKIN:Bang('!SnapEdges', '0', waveConfig())
+  SKIN:Bang('!KeepOnScreen', '0', waveConfig())
+  NpProgress()
+  if not State.npWaveOn then NpWaveShow(false) end
+end
+
 function NpProgress()
   local p = State.npProg
-  if not Cfg.np or not p or not Np.meters or not Np.meters.NpProg then return end
-  if Np.dur <= 0 or State.npP < 0.85 or State.hiddenApplied then Np.meters.NpProg:Hide(); return end
+  if not Cfg.np then return end
+  if not p or Np.dur <= 0 or State.npP < 0.85 or State.hiddenApplied or State.hideT == 1 then
+    NpWaveShow(false)
+    return
+  end
   local pos = Np.pos
   if Np.status == 'playing' then pos = pos + (os.time() - Np.t) end
-  local frac = clamp(pos / Np.dur, 0, 1)
-  local tc = var('LabelTextColor', '250,250,250')
+  local played = round(p.w * clamp(pos / Np.dur, 0, 1) * 2) / 2
   local S = Cfg.S
-  local amp = (Np.status == 'playing') and math.max(1.5, S * 0.07) or 0
-  local wave = math.max(8, S * 0.33)          -- wavelength
-  local x0, cy, w = p.x, p.y, p.w
-  local played = w * frac
-  local gapW = 4
+  local amp = math.max(1.5, S * 0.07)
+  local pad = 3
+  local h = math.ceil(2 * amp + 6)
 
-  local shapes = {}
-  if played >= 2 then
-    local pts = { string.format('%.2f,%.2f', x0, cy) }
-    local step = 1.5
-    local x = step
-    while x < played do
-      pts[#pts + 1] = string.format('LineTo %.2f,%.2f', x0 + x, cy - amp * math.sin(2 * math.pi * x / wave))
-      x = x + step
-    end
-    pts[#pts + 1] = string.format('LineTo %.2f,%.2f', x0 + played, cy - amp * math.sin(2 * math.pi * played / wave))
-    SKIN:Bang('!SetOption', 'NpProg', 'WavePath', table.concat(pts, ' | '))
-    shapes[#shapes + 1] = string.format('Path WavePath | StrokeWidth 2 | Stroke Color %s,240 | Fill Color 0,0,0,0 | StrokeStartCap Round | StrokeEndCap Round | StrokeLineJoin Round', tc)
+  local wx = tonumber(SKIN:ReplaceVariables('#CURRENTCONFIGX#')) or 0
+  local wy = tonumber(SKIN:ReplaceVariables('#CURRENTCONFIGY#')) or 0
+  local X, Y = round(wx + p.x - pad), round(wy + p.y - h / 2)
+  if X ~= State.waveX or Y ~= State.waveY then
+    State.waveX, State.waveY = X, Y
+    SKIN:Bang('!Move', tostring(X), tostring(Y), waveConfig())
   end
-  local restStart = x0 + (played >= 2 and played + gapW or 0)
-  if restStart < x0 + w - 1 then
-    shapes[#shapes + 1] = string.format('Line %.2f,%.2f,%.2f,%.2f | StrokeWidth 2 | Stroke Color %s,80 | StrokeStartCap Round | StrokeEndCap Round',
-      restStart, cy, x0 + w, cy, tc)
+  local key = string.format('Set(%d,%d,%d,%.1f,%d,%.2f,%.2f,\'%s\')', p.w, h, pad, played,
+    Np.status == 'playing' and 1 or 0, amp, math.max(8, S * 0.33), var('LabelTextColor', '250,250,250'))
+  if key ~= State.waveKey then
+    State.waveKey = key
+    SKIN:Bang('!CommandMeasure', 'WaveScript', key, waveConfig())
   end
-  if #shapes == 0 then shapes[1] = 'Rectangle 0,0,1,1 | StrokeWidth 0 | Fill Color 0,0,0,0' end
-  SKIN:Bang('!SetOption', 'NpProg', 'Shape', shapes[1])
-  SKIN:Bang('!SetOption', 'NpProg', 'Shape2', shapes[2] or 'Rectangle 0,0,1,1 | StrokeWidth 0 | Fill Color 0,0,0,0')
-  SKIN:Bang('!UpdateMeter', 'NpProg')
-  Np.meters.NpProg:Show()
-  if not State.running then SKIN:Bang('!Redraw') end
+  NpWaveShow(true)
 end
 
 function Layout()

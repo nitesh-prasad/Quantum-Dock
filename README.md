@@ -33,7 +33,7 @@ Best dock/launcher skin for Rainmeter. Lightweight with modern design. Highly cu
 - **Rounded, translucent background** with gradient and border; round all corners or each one separately
 - **One simple app list** instead of hand-written skin code, kept safe across upgrades
 - **Visual app manager**: reorder, rename and remove apps and change their icons in a window
-- **Now playing**: album art, song and artist from Spotify, browsers and most other players, with a wavy progress bar and play/pause/next buttons
+- **Now playing**: album art, song and artist from Spotify, browsers and most other players, with a flowing wave progress bar and play/pause/next buttons
 
 ### Also
 - Customize icon size, gaps, padding and icon angle

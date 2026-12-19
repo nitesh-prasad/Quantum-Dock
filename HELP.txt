@@ -81,7 +81,9 @@ Turn it on in Settings > General > Now playing. It needs a Top or Bottom dock.
 After your apps the dock shows the album art, the song and artist, a wavy
 progress bar and < play/pause > buttons. Click the art or the song to play or
 pause, or scroll the mouse wheel over it for the next or previous song.
-- The progress bar waves while music plays and goes flat while paused.
+- The progress bar is a flowing wave while music plays and goes flat while paused.
+  The wave is drawn in its own tiny window over the dock (Quantum Dock 2\NowPlaying),
+  which the dock opens and closes by itself; there is no need to load it.
 - It only appears while a player has a song open, and goes away when the player closes.
 - Some players have no previous or next song (for example a single file); those
   buttons are dimmed. Players that do not report the song length show no progress bar.
