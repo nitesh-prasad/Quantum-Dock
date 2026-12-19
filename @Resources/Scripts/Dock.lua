@@ -953,6 +953,17 @@ function NpPoll()
   local changed = false
   local status = s.status or 'none'
   if status ~= 'playing' and status ~= 'paused' then status = 'none' end
+  -- After a play/pause click, reports from before the player caught up would flip the
+  -- button back for a moment. Keep the clicked state until the player confirms it
+  -- (or for a few seconds, in case the click did not reach it).
+  local ex = State.npExpect
+  if ex then
+    if status == ex.status or status == 'none' or now > ex.untilT then
+      State.npExpect = nil
+    else
+      status = ex.status
+    end
+  end
   local title, artist = npClean(s.title), npClean(s.artist)
   local art = s.art or ''
   if art ~= '' and not readFile(art) then art = '' end
@@ -1094,6 +1105,7 @@ function NpCommand(cmd)
   if cmd == 'playpause' and Np.status ~= 'none' then
     -- Show the change straight away; the helper confirms it a moment later.
     Np.status = (Np.status == 'playing') and 'paused' or 'playing'
+    State.npExpect = { status = Np.status, untilT = os.time() + 3 }
     NpApply()
     NpProgress()
     if not State.running then Layout() end
