@@ -412,18 +412,22 @@ local function buildInclude()
     m('NpSep', { 'Meter=Image', 'SolidColor=#IndicatorColor#,90', 'W=1', 'H=1' })
     m('NpMask', { '; Rounds the corners of the album art below.', 'Meter=Shape',
       'Shape=Rectangle 0,0,1,1 | StrokeWidth 0 | Fill Color 255,255,255,255' })
-    w('[NpArt]')
-    w('Meter=Image')
-    w('Container=NpMask')
-    w('ImageName=#@#Images\\System\\music.png')
-    w('PreserveAspectRatio=2')
-    w('X=0')
-    w('Y=0')
-    w('W=' .. S)
-    w('H=' .. S)
-    w('AntiAlias=1')
-    w('Group=DockContent | NowPlaying')
-    w('')
+    -- NpArtOld holds the previous song's picture while it fades out over the new one.
+    for _, name in ipairs({ 'NpArt', 'NpArtOld' }) do
+      w('[' .. name .. ']')
+      w('Meter=Image')
+      w('Container=NpMask')
+      w('ImageName=#@#Images\\System\\music.png')
+      w('PreserveAspectRatio=2')
+      w('X=0')
+      w('Y=0')
+      w('W=' .. S)
+      w('H=' .. S)
+      w('AntiAlias=1')
+      if name == 'NpArtOld' then w('Hidden=1') end
+      w('Group=DockContent | NowPlaying')
+      w('')
+    end
     -- Clicking the art or the song plays/pauses; the mouse wheel skips.
     m('NpHit', { 'Meter=Image', 'SolidColor=0,0,0,1', 'W=1', 'H=1',
       'MouseOverAction=[!CommandMeasure ScriptDock "NpEnter()"]',
@@ -438,6 +442,9 @@ local function buildInclude()
     end
     text('NpTitle', K.titlePt, 255, 600)
     text('NpArtist', K.artistPt, 200, 400)
+    -- The previous song's name and artist, faded out when the song changes.
+    text('NpTitleOld', K.titlePt, 255, 600)
+    text('NpArtistOld', K.artistPt, 200, 400)
     m('NpBtnHi', { 'Meter=Shape', 'Shape=Ellipse 0,0,1 | StrokeWidth 0 | Fill Color 255,255,255,40' })
     m('NpRing', { 'Meter=Shape', 'Shape=Ellipse 0,0,1 | StrokeWidth 0 | Fill Color 0,0,0,0' })
     local btns = { { 'NpPrev', 0xE76B, 'previous', K.chev }, { 'NpPlay', 0xE768, 'playpause', K.play }, { 'NpNext', 0xE76C, 'next', K.chev } }
@@ -837,6 +844,8 @@ function Tick()
     end
   end
 
+  if NpFadeTick() then settled = false end
+
   State.labelSettling = false
   Layout()
   if State.labelSettling then settled = false end
@@ -889,7 +898,7 @@ local function writeSmall(path, text)
   return true
 end
 
-local NP_METERS = { 'NpMask', 'NpHit', 'NpTitle', 'NpArtist', 'NpBtnHi', 'NpRing', 'NpPrev', 'NpPlay', 'NpNext' }
+local NP_METERS = { 'NpMask', 'NpHit', 'NpTitle', 'NpArtist', 'NpTitleOld', 'NpArtistOld', 'NpBtnHi', 'NpRing', 'NpPrev', 'NpPlay', 'NpNext' }
 
 local function waveConfig() return SKIN:GetVariable('ROOTCONFIG') .. '\\NowPlaying' end
 
@@ -994,7 +1003,16 @@ end
 function NpApply()
   if not Np.meters then return end
   local playing = Np.status == 'playing'
-  SKIN:Bang('!SetOption', 'NpArt', 'ImageName', Np.art ~= '' and Np.art or (SKIN:GetVariable('@') .. 'Images\\System\\music.png'))
+  local artPath = Np.art ~= '' and Np.art or (SKIN:GetVariable('@') .. 'Images\\System\\music.png')
+  local cur = State.npCur
+  -- A new song while the strip is showing: cross-fade from what was there before.
+  if cur and State.npP >= 0.85 and not State.hiddenApplied then
+    local textChanged = cur.title ~= Np.title or cur.artist ~= Np.artist
+    local artChanged = cur.art ~= artPath
+    if textChanged or artChanged then NpFadeStart(cur, textChanged, artChanged) end
+  end
+  State.npCur = { title = Np.title, artist = Np.artist, art = artPath }
+  SKIN:Bang('!SetOption', 'NpArt', 'ImageName', artPath)
   SKIN:Bang('!SetOption', 'NpTitle', 'Text', Np.title)
   SKIN:Bang('!SetOption', 'NpArtist', 'Text', Np.artist)
   SKIN:Bang('!SetOption', 'NpPlay', 'Text', utf8char(playing and 0xE769 or 0xE768))
@@ -1003,6 +1021,71 @@ function NpApply()
   SKIN:Bang('!SetOption', 'NpPrev', 'FontColor', tc .. (Np.canPrev ~= false and ',235' or ',70'))
   SKIN:Bang('!SetOption', 'NpNext', 'FontColor', tc .. (Np.canNext ~= false and ',235' or ',70'))
   for _, m in ipairs({ 'NpArt', 'NpTitle', 'NpArtist', 'NpPlay', 'NpPrev', 'NpNext' }) do SKIN:Bang('!UpdateMeter', m) end
+end
+
+-- Song-change cross-fade (about half a second, run by the animation clock in Tick):
+-- the old picture fades out over the new one; the old text fades out, then the new fades in.
+local NP_FADE_STEP = 1 / 30
+
+function NpFadeStart(old, text, art)
+  -- A change during a fade starts it again; text that is not changing is shown at once.
+  State.npFade = 0
+  State.npFadeText = text
+  State.npFadeArt = art
+  if art then
+    SKIN:Bang('!SetOption', 'NpArtOld', 'ImageName', old.art)
+    SKIN:Bang('!UpdateMeter', 'NpArtOld')
+  end
+  if text then
+    SKIN:Bang('!SetOption', 'NpTitleOld', 'Text', old.title)
+    SKIN:Bang('!SetOption', 'NpArtistOld', 'Text', old.artist)
+  end
+  NpFadeApply(0)
+  Kick()
+end
+
+local function npTextAlpha(name, a, full)
+  local tc = var('LabelTextColor', '250,250,250')
+  SKIN:Bang('!SetOption', name, 'FontColor', tc .. ',' .. round(full * a))
+  SKIN:Bang('!SetOption', name, 'FontEffectColor', '0,0,0,' .. round(70 * a))
+  SKIN:Bang('!UpdateMeter', name)
+end
+
+-- f: 0 at the start of the fade, 1 at the end (also used to reset everything).
+function NpFadeApply(f)
+  local done = f >= 1
+  local m = Np.meters or {}
+  local artOld = SKIN:GetMeter('NpArtOld')
+  if State.npFadeArt and not done then
+    SKIN:Bang('!SetOption', 'NpArtOld', 'ImageAlpha', tostring(round(255 * (1 - f))))
+    SKIN:Bang('!UpdateMeter', 'NpArtOld')
+    artOld:Show()
+  else
+    artOld:Hide()
+  end
+  local aOld = State.npFadeText and not done and math.max(0, 1 - f * 2) or 0
+  local aNew = State.npFadeText and not done and math.max(0, f * 2 - 1) or 1
+  npTextAlpha('NpTitle', aNew, 255)
+  npTextAlpha('NpArtist', aNew, 200)
+  for _, name in ipairs({ 'NpTitleOld', 'NpArtistOld' }) do
+    if m[name] then
+      if aOld > 0 then
+        npTextAlpha(name, aOld, name == 'NpTitleOld' and 255 or 200)
+        m[name]:Show()
+      else
+        m[name]:Hide()
+      end
+    end
+  end
+  if done then State.npFade, State.npFadeText, State.npFadeArt = nil, nil, nil end
+end
+
+-- One frame of the fade; returns true while it is still running.
+function NpFadeTick()
+  if not State.npFade then return false end
+  State.npFade = State.npFade + NP_FADE_STEP
+  NpFadeApply(math.min(1, State.npFade))
+  return State.npFade ~= nil
 end
 
 function NpCommand(cmd)
@@ -1068,8 +1151,10 @@ function NpLayout(x, artY, P)
     string.format('Rectangle 0,0,%d,%d,%.1f | StrokeWidth 0 | Fill Color 255,255,255,255', S, S, S * 0.22))
   SKIN:Bang('!UpdateMeter', 'NpMask')
   npShow('NpMask', x, artY)
-  local art = SKIN:GetMeter('NpArt')
-  art:SetX(0); art:SetY(0); art:SetW(S); art:SetH(S)
+  for _, name in ipairs({ 'NpArt', 'NpArtOld' }) do
+    local art = SKIN:GetMeter(name)
+    art:SetX(0); art:SetY(0); art:SetW(S); art:SetH(S)
+  end
 
   -- Song name level with the top of the art, the progress bar level with its foot and
   -- the artist evenly between them (offsets measured on screen; they follow the icon size).
@@ -1077,6 +1162,17 @@ function NpLayout(x, artY, P)
   npShow('NpHit', x, artY, S + K.gapArt + K.textW, S)
   npShow('NpTitle', tx, artY - round(K.titlePt * 0.4))
   npShow('NpArtist', tx, artY + round(S * 0.34))
+  -- The fading copies sit exactly over the current text; NpFadeApply shows them.
+  for _, pair in ipairs({ { 'NpTitleOld', 'NpTitle' }, { 'NpArtistOld', 'NpArtist' } }) do
+    local o, n = Np.meters[pair[1]], Np.meters[pair[2]]
+    if o and n then o:SetX(n:GetX()); o:SetY(n:GetY()) end
+  end
+  if State.npFade then NpFadeApply(math.min(1, State.npFade))
+  else
+    SKIN:GetMeter('NpArtOld'):Hide()
+    Np.meters.NpTitleOld:Hide()
+    Np.meters.NpArtistOld:Hide()
+  end
   State.npProg = { x = tx + 1, y = artY + S - math.ceil(K.amp) - 1, w = K.textW - 2 }
   NpProgress()
 
