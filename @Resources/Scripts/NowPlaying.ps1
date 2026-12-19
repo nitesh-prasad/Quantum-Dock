@@ -12,8 +12,13 @@
   The dock asks for play/pause, next and previous by writing the word to <Dir>\cmd.txt.
   The dock writes <Dir>\alive.txt every few seconds; when that stops (the dock was closed,
   Now playing was turned off, or Rainmeter quit) this helper exits by itself.
+
+  It also keeps the small window that draws the progress wave or the visualizer
+  (<Root>\NowPlaying) stacked just above the dock. Clicking the dock brings the dock's
+  window forward; without this the dock would then cover it and the wave or bars would
+  look faded through the dock's background.
 #>
-param([Parameter(Mandatory = $true)][string]$Dir)
+param([Parameter(Mandatory = $true)][string]$Dir, [string]$Root = '')
 
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force -Path $Dir | Out-Null
@@ -97,6 +102,37 @@ function Save-Art($thumb) {
     } finally { $src.Dispose(); $mem.Dispose() }
 }
 
+# Window stacking (see above).
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class QDStack {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+    [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int ht, uint f);
+    static IntPtr dock, over;
+    static void Find(string root) {
+        const string cls = "RainmeterMeterWindow";
+        dock = FindWindow(cls, root + "\\Taskbar.ini");
+        over = FindWindow(cls, root + "\\NowPlaying\\Bars.ini");
+        if (over == IntPtr.Zero) over = FindWindow(cls, root + "\\NowPlaying\\Wave.ini");
+    }
+    // Puts the wave/visualizer window directly above the dock when something else got
+    // between them or the dock went above it. Never activates or moves it.
+    public static void Fix(string root) {
+        if (!IsWindow(dock) || !IsWindow(over)) Find(root);
+        if (dock == IntPtr.Zero || over == IntPtr.Zero || !IsWindowVisible(over)) return;
+        IntPtr above = GetWindow(dock, 3);                  // GW_HWNDPREV: the window just above the dock
+        if (above == over) return;
+        bool topmost = (GetWindowLong(dock, -20) & 8) != 0; // WS_EX_TOPMOST
+        if (above == IntPtr.Zero) above = topmost ? new IntPtr(-1) : IntPtr.Zero;   // HWND_TOPMOST / HWND_TOP
+        SetWindowPos(over, above, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0200);  // no size, move, activate, owner order
+    }
+}
+'@
+
 $last = ''; $lastWrite = 0; $songKey = $null; $art = $null
 $nextPoll = [DateTime]::MinValue
 while ($true) {
@@ -178,6 +214,7 @@ while ($true) {
             try { [IO.File]::WriteAllText($statePath, $full, $utf8); $last = $body; $lastWrite = $t } catch { }
         }
     }
+    if ($Root) { try { [QDStack]::Fix($Root) } catch { } }
     Start-Sleep -Milliseconds 150
 }
 $mutex.ReleaseMutex()
