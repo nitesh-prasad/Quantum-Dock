@@ -1,58 +1,44 @@
-# Draws the Quantum Dock 2 icon: a rounded purple tile with a glassy dock bar holding three
-# app tiles (the middle one raised, as when magnified) and a running dot. Writes a multi-size
-# .ico (16-256 px, PNG frames) and a 256 px PNG preview.
-param([string]$OutIco, [string]$OutPng)
+# Makes @Resources\Images\System\quantum-dock.ico, the Quantum Dock 2 icon: the README's Milky Way emoji (U+1F30C) as Windows draws it in colour.
+# WPF and GDI+ can only draw emoji in one colour, so Microsoft Edge renders it (headless, no
+# window) to a transparent 512 px PNG; this script then crops it to the picture and writes a
+# multi-size .ico (256 px as PNG, smaller sizes as 32-bit bitmaps every Windows API reads).
+param([string]$OutIco = (Join-Path $PSScriptRoot '..\@Resources\Images\System\quantum-dock.ico'), [string]$OutPng = (Join-Path $env:TEMP 'qd-icon\quantum-dock-256.png'), [int]$CodePoint = 0x1F30C)
+$work = Join-Path $env:TEMP 'qd-icon'; New-Item -ItemType Directory -Force $work | Out-Null
+$edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+$html = Join-Path $work 'emoji.html'; $src512 = Join-Path $work 'emoji-512.png'
+Set-Content $html -Encoding UTF8 -Value ('<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}div{width:512px;height:512px;display:flex;align-items:center;justify-content:center;font:400px/1 "Segoe UI Emoji"}</style></head><body><div>&#xCODE;</div></body></html>').Replace('CODE', $CodePoint.ToString('X'))
+Remove-Item $src512 -ErrorAction SilentlyContinue
+$p = Start-Process $edge -ArgumentList '--headless=new', '--disable-gpu', '--hide-scrollbars', "--user-data-dir=`"$work\profile`"", '--default-background-color=00000000', '--window-size=512,512', "--screenshot=`"$src512`"", "`"file:///$($html -replace '\\','/')`"" -PassThru -WindowStyle Hidden
+$p.WaitForExit(30000) | Out-Null
+if (-not (Test-Path $src512)) { throw 'Edge did not render the emoji' }
 Add-Type -AssemblyName System.Drawing
 
-function RoundRect([float]$x, [float]$y, [float]$w, [float]$h, [float]$r) {
-  $p = New-Object Drawing.Drawing2D.GraphicsPath; $d = 2 * $r
-  $p.AddArc($x, $y, $d, $d, 180, 90); $p.AddArc($x + $w - $d, $y, $d, $d, 270, 90)
-  $p.AddArc($x + $w - $d, $y + $h - $d, $d, $d, 0, 90); $p.AddArc($x, $y + $h - $d, $d, $d, 90, 90); $p.CloseFigure(); $p
+# Crops the drawn glyph to its visible pixels and centres it in a square of size n.
+function Fit-Emoji([int]$n) {
+  $big = New-Object System.Drawing.Bitmap $src512
+  $minX = 512; $minY = 512; $maxX = -1; $maxY = -1
+  for ($y = 0; $y -lt 512; $y += 2) { for ($x = 0; $x -lt 512; $x += 2) { if ($big.GetPixel($x, $y).A -gt 10) { if ($x -lt $minX) { $minX = $x }; if ($x -gt $maxX) { $maxX = $x }; if ($y -lt $minY) { $minY = $y }; if ($y -gt $maxY) { $maxY = $y } } } }
+  $side = [Math]::Max($maxX - $minX, $maxY - $minY) + 4
+  $cx = ($minX + $maxX) / 2; $cy = ($minY + $maxY) / 2
+  $out = New-Object System.Drawing.Bitmap $n, $n, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+  $g = [System.Drawing.Graphics]::FromImage($out); $g.InterpolationMode = 'HighQualityBicubic'; $g.PixelOffsetMode = 'HighQuality'
+  $g.DrawImage($big, (New-Object System.Drawing.RectangleF 0, 0, $n, $n), (New-Object System.Drawing.RectangleF ($cx - $side / 2), ($cy - $side / 2), $side, $side), [System.Drawing.GraphicsUnit]::Pixel)
+  $g.Dispose(); $big.Dispose(); $out
 }
-function Draw-Icon([int]$N) {
-  $b = New-Object Drawing.Bitmap $N, $N, ([Drawing.Imaging.PixelFormat]::Format32bppArgb)
-  $g = [Drawing.Graphics]::FromImage($b); $g.SmoothingMode = 'AntiAlias'; $g.PixelOffsetMode = 'HighQuality'
-  $s = $N / 256.0
-  # Background tile: violet to deep indigo.
-  $bgPath = RoundRect (8 * $s) (8 * $s) (240 * $s) (240 * $s) (56 * $s)
-  $bg = New-Object Drawing.Drawing2D.LinearGradientBrush (New-Object Drawing.PointF 0, 0), (New-Object Drawing.PointF $N, $N), ([Drawing.Color]::FromArgb(255, 146, 110, 255)), ([Drawing.Color]::FromArgb(255, 58, 40, 140))
-  $g.FillPath($bg, $bgPath)
-  # Dock bar: frosted white.
-  $bar = RoundRect (34 * $s) (150 * $s) (188 * $s) (58 * $s) (22 * $s)
-  $g.FillPath((New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(70, 255, 255, 255))), $bar)
-  if ($N -ge 32) { $g.DrawPath((New-Object Drawing.Pen ([Drawing.Color]::FromArgb(110, 255, 255, 255)), ([Math]::Max(1, 3 * $s))), $bar) }
-  # App tiles: small, big (magnified), small.
-  $tiles = @(@(52, 136, 50, 'FFB86B', 'FF7A59'), @(103, 98, 64, '6EE7F9', '3B82F6'), @(168, 136, 50, '86EFAC', '22C55E'))
-  if ($N -le 24) { $tiles = @(@(48, 132, 56, 'FFB86B', 'FF7A59'), @(100, 92, 72, '6EE7F9', '3B82F6'), @(162, 132, 56, '86EFAC', '22C55E')) }
-  foreach ($t in $tiles) {
-    $x = $t[0] * $s; $y = $t[1] * $s; $w = $t[2] * $s
-    $tp = RoundRect $x $y $w $w ($w * 0.26)
-    $c1 = [Drawing.ColorTranslator]::FromHtml('#' + $t[3]); $c2 = [Drawing.ColorTranslator]::FromHtml('#' + $t[4])
-    $tb = New-Object Drawing.Drawing2D.LinearGradientBrush (New-Object Drawing.PointF $x, $y), (New-Object Drawing.PointF ($x + $w), ($y + $w)), $c1, $c2
-    $g.FillPath($tb, $tp)
-  }
-  # Running dot under the big tile.
-  if ($N -ge 24) { $r = 7 * $s; $g.FillEllipse([Drawing.Brushes]::White, (135 * $s - $r), (196 * $s - $r), 2 * $r, 2 * $r) }
-  $g.Dispose(); $b
-}
-
-$sizes = 16, 20, 24, 32, 40, 48, 64, 128, 256
-$frames = @()
-# 256 px as PNG; smaller sizes as classic 32-bit bitmaps (read by every Windows API).
 function To-Dib($bmp) {
   $n = $bmp.Width; $ms = New-Object IO.MemoryStream; $w = New-Object IO.BinaryWriter $ms
   $w.Write([uint32]40); $w.Write([int32]$n); $w.Write([int32](2 * $n)); $w.Write([uint16]1); $w.Write([uint16]32)
   $w.Write([uint32]0); $w.Write([uint32]0); $w.Write([int32]0); $w.Write([int32]0); $w.Write([uint32]0); $w.Write([uint32]0)
   for ($y = $n - 1; $y -ge 0; $y--) { for ($x = 0; $x -lt $n; $x++) { $c = $bmp.GetPixel($x, $y); $w.Write([byte]$c.B); $w.Write([byte]$c.G); $w.Write([byte]$c.R); $w.Write([byte]$c.A) } }
-  $maskRow = [int]([Math]::Ceiling($n / 32.0) * 4); $w.Write([byte[]](New-Object byte[] ($maskRow * $n)))
-  $w.Flush(); return ,([byte[]]$ms.ToArray())
+  $w.Write([byte[]](New-Object byte[] ([int]([Math]::Ceiling($n / 32.0) * 4) * $n)))
+  $w.Flush(); return , ([byte[]]$ms.ToArray())
 }
-foreach ($n in $sizes) {
-  $bmp = Draw-Icon $n
-  if ($n -eq 256) { $ms = New-Object IO.MemoryStream; $bmp.Save($ms, [Drawing.Imaging.ImageFormat]::Png); [byte[]]$data = $ms.ToArray(); $bmp.Save($OutPng) } else { [byte[]]$data = To-Dib $bmp }
+$frames = @()
+foreach ($n in 16, 20, 24, 32, 40, 48, 64, 128, 256) {
+  $bmp = Fit-Emoji $n
+  if ($n -eq 256) { $ms = New-Object IO.MemoryStream; $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png); [byte[]]$data = $ms.ToArray(); $bmp.Save($OutPng) } else { [byte[]]$data = To-Dib $bmp }
   $frames += , @($n, $data); $bmp.Dispose()
 }
-# ICO container.
 $out = New-Object IO.MemoryStream; $w = New-Object IO.BinaryWriter $out
 $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$frames.Count)
 $offset = 6 + 16 * $frames.Count
