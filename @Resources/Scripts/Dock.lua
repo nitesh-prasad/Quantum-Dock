@@ -948,6 +948,28 @@ function NpPoll()
   local art = s.art or ''
   if art ~= '' and not readFile(art) then art = '' end
   local canPrev, canNext = s.prev ~= '0', s.next ~= '0'
+
+  -- Between songs most players report nothing for a moment. Keep showing the last song
+  -- until the player has been silent for a few seconds, so the dock does not shrink and
+  -- grow again at every song change.
+  if status == 'none' and Np.status ~= 'none' then
+    State.npGoneSince = State.npGoneSince or now
+    if now - State.npGoneSince < 4 then
+      NpProgress()
+      return false
+    end
+  else
+    State.npGoneSince = nil
+  end
+  -- A new song whose picture has not arrived yet keeps the previous picture for a moment,
+  -- rather than flashing the music-note placeholder.
+  if art == '' and Np.art ~= '' and status ~= 'none' and (title ~= Np.title or State.npArtFor == title) then
+    if State.npArtFor ~= title then State.npArtFor, State.npArtWait = title, now end
+    if now - State.npArtWait < 3 then art = Np.art end
+  else
+    State.npArtFor, State.npArtWait = nil, nil
+  end
+
   if status ~= Np.status or title ~= Np.title or artist ~= Np.artist or art ~= Np.art
     or canPrev ~= Np.canPrev or canNext ~= Np.canNext then
     Np.status, Np.title, Np.artist, Np.art = status, title, artist, art
