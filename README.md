@@ -54,7 +54,9 @@ Icons magnify under the cursor, apps are added in two clicks, and the music you'
 
 **Quantum Dock 2 is downloaded only from [Buy Me a Coffee](https://buymeacoffee.com/niteshprasad/e/612849).** You get one file, `Quantum.Dock.2_v2.1.0.rmskin`.
 
-If you enjoy the dock, you can [buy me a coffee](https://www.buymeacoffee.com/niteshprasad) to support future updates. ☕
+If you enjoy the dock, you can support future updates:
+
+<a href="https://www.buymeacoffee.com/niteshprasad"><img src="https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=%E2%98%95&slug=niteshprasad&button_colour=FFDD00&font_colour=000000&font_family=Cookie&outline_colour=000000&coffee_colour=ffffff" alt="Buy me a coffee" /></a>
 
 ## Installation
 
@@ -372,7 +374,8 @@ The original Quantum Dock is still available:
 - 🌐 **Product page:** <https://www.osbusters.net/2022/02/quantum-dock-rainmeter.html>
 - 🎨 **DeviantArt:** [Quantum Dock 2 for Rainmeter](https://www.deviantart.com/nitesh-prasad/art/Quantum-Dock-2-for-Rainmeter-1423715110)
 - 💬 **Rainmeter forum:** [Quantum Dock 2 topic](https://forum.rainmeter.net/viewtopic.php?t=46232)
-- ☕ **Support:** [Buy Me a Coffee](https://www.buymeacoffee.com/niteshprasad)
+
+<a href="https://www.buymeacoffee.com/niteshprasad"><img src="https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=%E2%98%95&slug=niteshprasad&button_colour=FFDD00&font_colour=000000&font_family=Cookie&outline_colour=000000&coffee_colour=ffffff" alt="Buy me a coffee" /></a>
 
 **Developer:** Nitesh Prasad · [Website](https://www.osbusters.net/) · [DeviantArt](https://www.deviantart.com/nitesh-prasad)
 
