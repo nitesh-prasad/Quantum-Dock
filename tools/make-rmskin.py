@@ -11,7 +11,7 @@ import io, os, re, struct, subprocess, sys, tarfile, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKIN = "Quantum Dock 2"
 # Repo files that are not part of the skin itself.
-EXCLUDE = re.compile(r"^(\.gitignore|README\.md|docs/|tools/|promo/|dist/)")
+EXCLUDE = re.compile(r"^(\.gitignore|\.github/|README\.md|docs/|tools/|promo/|dist/)")
 
 def main():
     tar = subprocess.run(["git", "archive", "--format=tar", "HEAD"], cwd=ROOT,
