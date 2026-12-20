@@ -4,7 +4,7 @@ A modern, animated and highly customizable dock for Windows 10 and 11, built for
 Icons magnify under the cursor, apps are added in two clicks, and the music you're playing sits right on the dock.
 
 ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-117DD1?style=for-the-badge&logo=windows)
-![Rainmeter](https://img.shields.io/badge/Rainmeter-4.5%20or%20newer-009B72?style=for-the-badge&logo=Rainmeter)
+[![Rainmeter](https://img.shields.io/badge/Rainmeter-4.5%20or%20newer-009B72?style=for-the-badge&logo=Rainmeter)](https://forum.rainmeter.net/viewtopic.php?t=46232)
 ![Version](https://img.shields.io/badge/Version-2.1.0-7C5CFF?style=for-the-badge)
 [![Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fnitesh-prasad%2FQuantum-Dock%2Fmaster%2Fdocs%2Fdownloads.json&style=for-the-badge)](https://buymeacoffee.com/niteshprasad/e/612849)
 [![Download](https://img.shields.io/badge/Download-Buy%20Me%20a%20Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/niteshprasad/e/612849)
