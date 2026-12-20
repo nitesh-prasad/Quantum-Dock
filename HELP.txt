@@ -130,7 +130,7 @@ Music : Shell:::{1CF1260C-4DD0-4ebb-811F-33C572699FDE}
 
 For more codes visit: https://docs.rainmeter.net/tips/launching-windows-special-folders/
 
-Preset icons (60+) are in "Quantum Dock 2\@Resources\Images".
+Preset icons (73) are in "Quantum Dock 2\@Resources\Images".
 The *_hover.png files are from v1 and are no longer needed.
 
 
