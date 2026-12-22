@@ -9,10 +9,19 @@ Icons magnify under the cursor, apps are added in two clicks, and the music you'
 [![Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fnitesh-prasad%2FQuantum-Dock%2Fmaster%2Fdocs%2Fdownloads.json&style=for-the-badge)](https://buymeacoffee.com/niteshprasad/e/612849)
 [![Download](https://img.shields.io/badge/Download-Buy%20Me%20a%20Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/niteshprasad/e/612849)
 
+[![Video](https://img.shields.io/badge/Watch-Launch%20%2B%20full%20guide-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/6GRIXtO-iRA)
+
 ![Quantum Dock 2](https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiDOH1lIFRSSIJ3nIkE5v2_dUqwlEZAut3PdA9HaE8Wh2z2_3_Rlfcvk1f4RMLagQsGK4eyapcsQcEuaR78Ufi_oeIHFLbqh7sIv3ZjQPYombdsGpK8pCIG1q5bmgkMnIu8yt5ZQGBxLbVnP9KAwG2n8o9LBGnV1defeGAxTvRUBmJfMmb_o3zrVJzLiF5a/s1600/Quantum-Dock-2-title.png)
+
+## Video
+
+[![Quantum Dock 2 for Rainmeter: launch and full guide on YouTube](https://img.youtube.com/vi/6GRIXtO-iRA/maxresdefault.jpg)](https://youtu.be/6GRIXtO-iRA)
+
+The launch trailer followed by a complete guide: adding apps, settings, styles, Now Playing and updating. Chapters in the description let you jump to any part.
 
 ## Contents
 
+- [Video](#video)
 - [Features](#features)
 - [Download](#download)
 - [Installation](#installation)
