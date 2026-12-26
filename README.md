@@ -5,7 +5,7 @@ Icons magnify under the cursor, apps are added in two clicks, and the music you'
 
 ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-117DD1?style=for-the-badge&logo=windows)
 [![Rainmeter](https://img.shields.io/badge/Rainmeter-4.5%20or%20newer-009B72?style=for-the-badge&logo=Rainmeter)](https://forum.rainmeter.net/viewtopic.php?t=46232)
-![Version](https://img.shields.io/badge/Version-2.1.0-7C5CFF?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-2.1.1-7C5CFF?style=for-the-badge)
 [![Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fnitesh-prasad%2FQuantum-Dock%2Fmaster%2Fdocs%2Fdownloads.json&style=for-the-badge)](https://buymeacoffee.com/niteshprasad/e/612849)
 [![Download](https://img.shields.io/badge/Download-Buy%20Me%20a%20Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/niteshprasad/e/612849)
 
@@ -60,9 +60,9 @@ The launch trailer followed by a complete guide: adding apps, settings, styles, 
 
 ## Download
 
-[![Download Quantum Dock 2](https://img.shields.io/badge/DOWNLOAD%20NOW-Quantum%20Dock%202%20v2.1.0-7C5CFF?style=for-the-badge&logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/niteshprasad/e/612849)
+[![Download Quantum Dock 2](https://img.shields.io/badge/DOWNLOAD%20NOW-Quantum%20Dock%202%20v2.1.1-7C5CFF?style=for-the-badge&logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/niteshprasad/e/612849)
 
-**Quantum Dock 2 is downloaded only from [Buy Me a Coffee](https://buymeacoffee.com/niteshprasad/e/612849).** You get one file, `Quantum.Dock.2_v2.1.0.rmskin`.
+**Quantum Dock 2 is downloaded only from [Buy Me a Coffee](https://buymeacoffee.com/niteshprasad/e/612849).** You get one file, `Quantum.Dock.2_v2.1.1.rmskin`.
 
 If you enjoy the dock, you can support future updates:
 
@@ -71,7 +71,7 @@ If you enjoy the dock, you can support future updates:
 ## Installation
 
 1. Install [Rainmeter](https://www.rainmeter.net/) 4.5 or newer, if you don't have it yet.
-2. Double-click `Quantum.Dock.2_v2.1.0.rmskin`.
+2. Double-click `Quantum.Dock.2_v2.1.1.rmskin`.
 3. In the Rainmeter Skin Installer, click **Install**. The dock appears at the bottom of your screen.
 
 Quantum Dock 2 installs as its own skin, **"Quantum Dock 2"**, so it can sit side by side with the original Quantum Dock.
@@ -335,6 +335,9 @@ Quantum Dock 2 is a complete rebuild. At a glance:
 - **New:** `HELP.txt` guide included with the skin.
 
 ## Version history
+
+**v2.1.1**
+- Fixed the dock not appearing on Rainmeter 4.5 ("Dock.lua:1: unexpected symbol" in the log).
 
 **v2.1.0**
 - New: Manage apps window, with an icon gallery that grows with the window.

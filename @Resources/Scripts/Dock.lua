@@ -1,4 +1,4 @@
-﻿--[[
+--[[
   Quantum Dock 2 - dock engine
   ---------------------------------------------------------------
   * Reads the app list (#AppsFile#, in Rainmeter's settings folder) and writes the dock's

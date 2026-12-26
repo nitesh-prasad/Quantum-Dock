@@ -11,7 +11,7 @@ import io, os, re, struct, subprocess, sys, tarfile, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKIN = "Quantum Dock 2"
 # Repo files that are not part of the skin itself.
-EXCLUDE = re.compile(r"^(\.gitignore|\.github/|README\.md|docs/|tools/|promo/|dist/)")
+EXCLUDE = re.compile(r"^(\.gitignore|\.gitattributes|\.github/|README\.md|docs/|tools/|promo/|dist/)")
 
 def main():
     tar = subprocess.run(["git", "archive", "--format=tar", "HEAD"], cwd=ROOT,
@@ -21,6 +21,12 @@ def main():
         for m in t.getmembers():
             if m.isfile() and not EXCLUDE.match(m.name):
                 files[m.name] = t.extractfile(m).read()
+
+    # Rainmeter 4.5 cannot load a Lua script that has a UTF-8 BOM, and reads one without a
+    # BOM as ANSI. Non-ASCII scripts must be UTF-16 LE (see .gitattributes).
+    for name, data in files.items():
+        if name.endswith(".lua") and not (data.startswith(b"\xff\xfe") or data.isascii()):
+            sys.exit(f"{name}: save it as UTF-16 LE with BOM, or Rainmeter 4.5 can't load it")
 
     meta = files["Taskbar.ini"].decode("utf-8-sig", "replace")
     version = re.search(r"^Version=(.+)$", meta, re.M).group(1).strip()

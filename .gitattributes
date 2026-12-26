@@ -1,0 +1,4 @@
+# Rainmeter 4.5 reads Lua scripts as ANSI or UTF-16 LE only; a UTF-8 BOM stops the
+# script from loading. Git stores Dock.lua as UTF-8 (so diffs stay readable) and
+# writes it out as UTF-16 LE with a BOM, both on checkout and in `git archive`.
+@Resources/Scripts/Dock.lua text working-tree-encoding=UTF-16LE-BOM eol=crlf
