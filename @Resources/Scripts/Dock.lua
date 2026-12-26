@@ -397,6 +397,8 @@ local function buildInclude()
         w('Path=[IconParent' .. i .. ']')
         w('Type=Icon')
         w('IconSize=ExtraLarge')
+        -- One file per app: by default every measure here would write the same icon1.ico.
+        w('IconPath=#@#Generated\\icon' .. i .. '.ico')
         w('Index=1')
         w('UpdateDivider=-1')
         w('')

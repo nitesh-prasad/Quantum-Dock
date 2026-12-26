@@ -15,4 +15,5 @@ $RECYCLE.BIN/
 *.bak
 # Quantum Dock: generated per user
 @Resources/Generated/*.inc
+@Resources/Generated/*.ico
 dist/

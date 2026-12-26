@@ -338,6 +338,7 @@ Quantum Dock 2 is a complete rebuild. At a glance:
 
 **v2.1.1**
 - Fixed the dock not appearing on Rainmeter 4.5 ("Dock.lua:1: unexpected symbol" in the log).
+- Fixed apps showing another app's icon when several apps take their icon from the program.
 
 **v2.1.0**
 - New: Manage apps window, with an icon gallery that grows with the window.
