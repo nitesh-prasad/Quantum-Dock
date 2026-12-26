@@ -171,7 +171,20 @@ local function parseApps(path)
       if proc == nil or proc == '' then
         if it.path:lower():match('%.exe$') then proc = basename(it.path) end
       end
+      -- Apps installed by Squirrel (Discord and others) open through Update.exe.
+      if proc and proc:lower() == 'update.exe' then
+        proc = (e.args or ''):match('%-%-processStart[=%s]+"?([^"%s]+)') or proc
+      end
       if proc and proc:lower() ~= 'none' and proc ~= '' then it.process = proc end
+      -- Some apps' windows belong to a program the dock cannot name from the path. The
+      -- helper finds those (see watch.txt in NowPlaying.ps1): Store apps, opened through a
+      -- shortcut, and launchers that start the real program (blender-launcher.exe).
+      local lp = it.path:lower()
+      if proc == nil or proc == '' then
+        if lp:match('%.lnk$') or lp:match('^shell:appsfolder\\') then it.watch = lp end
+      elseif lp:match('%.exe$') and basename(lp):find('launcher', 1, true) and proc:lower() == basename(lp) then
+        it.watch = lp
+      end
       -- Take the icon from the program itself when no image is given.
       if not it.icon and isAbsolute(it.path) and dirname(it.path) then
         it.extract = true
@@ -661,11 +674,12 @@ function Update()
   local changed = false
   HelperTick()
   for i, it in ipairs(Items) do
-    if it.runMeasure then
+    if it.runMeasure or (it.watch and Cfg.dots) then
       -- Running = has a window open (helper's list); else the process is running at all.
-      local r
-      if State.winSet then r = State.winSet[procKey(it.process)] == true
-      else r = it.runMeasure:GetValue() > 0 end
+      local r = it.isRunning or false
+      if State.winSet then
+        r = (it.process and State.winSet[procKey(it.process)] or it.watch and State.winSet['=' .. it.watch]) == true
+      elseif it.runMeasure then r = it.runMeasure:GetValue() > 0 end
       if r ~= it.isRunning then it.isRunning = r; changed = true end
     end
     if it.extract and not it.iconSet then
@@ -985,6 +999,9 @@ end
 -- Starts the background helper (song for Now playing, open windows for the running dots).
 function HelperStart()
   State.helperOn = true
+  local watch = {}
+  for _, it in ipairs(Items) do watch[#watch + 1] = it.watch end
+  State.watchText = table.concat(watch, '\r\n')
   NpKeepAlive(true)
   State.npLaunch = os.time()
   SKIN:Bang('!CommandMeasure', 'NpHelper', 'Run')
@@ -1022,8 +1039,9 @@ end
 function NpKeepAlive(force)
   local t = os.time()
   if force or t - (State.npAlive or 0) >= 5 then
-    State.npAlive = t
-    writeSmall(NpDir() .. '\\alive.txt', tostring(t))
+    -- The very first time the folder does not exist until the helper makes it: keep trying.
+    if State.watchText and writeSmall(NpDir() .. '\\watch.txt', State.watchText) then State.watchText = nil end
+    if writeSmall(NpDir() .. '\\alive.txt', tostring(t)) then State.npAlive = t end
   end
 end
 

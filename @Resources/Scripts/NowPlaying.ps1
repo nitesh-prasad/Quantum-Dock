@@ -21,7 +21,10 @@
   With -Windows 1 it also writes <Dir>\windows.txt every second: the programs (process
   names) that have a window open, as the taskbar shows them. The dock uses it for the
   running dots, so an app that keeps running in the background after its window is closed
-  (Chrome, Spotify, Discord...) loses its dot. With -Media 0 the song is not read: the
+  (Chrome, Spotify, Discord...) loses its dot. Apps whose program the dock cannot tell from
+  their path are listed by the dock in <Dir>\watch.txt, one path per line: Store apps (a
+  shortcut or shell:AppsFolder path) and launchers. The helper adds "=<path>" to windows.txt
+  while one of them has a window open. With -Media 0 the song is not read: the
   helper then only does this.
 #>
 param([Parameter(Mandatory = $true)][string]$Dir, [string]$Root = '', [int]$Media = 1, [int]$Windows = 0)
@@ -62,6 +65,7 @@ $streamType = [Windows.Storage.Streams.IRandomAccessStreamWithContentType]
 $statePath = Join-Path $Dir 'state.txt'
 $windowsPath = Join-Path $Dir 'windows.txt'
 $cmdPath = Join-Path $Dir 'cmd.txt'
+$watchPath = Join-Path $Dir 'watch.txt'
 $alivePath = Join-Path $Dir 'alive.txt'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 
@@ -111,6 +115,29 @@ function Save-Art($thumb) {
     } finally { $src.Dispose(); $mem.Dispose() }
 }
 
+# Turns the dock's watch.txt into rules for TaskbarApps: "pkg|<family>|<path>" for a Store
+# app, "dir|<folder>|<path>" for a launcher, whose real program is in the same folder.
+function Get-WatchRules([string[]]$paths) {
+    $broad = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData, $env:SystemRoot, "$env:SystemRoot\System32",
+        $env:LOCALAPPDATA, "$env:LOCALAPPDATA\Programs", $env:APPDATA, $env:USERPROFILE,
+        [Environment]::GetFolderPath('Desktop'), "$env:USERPROFILE\Downloads") | Where-Object { $_ }
+    foreach ($p in $paths) {
+        try {
+            if ($p -like '*.exe') {
+                $folder = [IO.Path]::GetDirectoryName($p)
+                if ($folder -and [IO.Path]::GetPathRoot($p).TrimEnd('\') -ne $folder.TrimEnd('\') -and $broad -notcontains $folder) { "dir|$folder\|$p" }
+                continue
+            }
+            $id = $p -replace '^shell:appsfolder\\', ''
+            if ($p -like '*.lnk') {
+                $folder = (New-Object -ComObject Shell.Application).NameSpace([IO.Path]::GetDirectoryName($p))
+                $id = $folder.ParseName([IO.Path]::GetFileName($p)).ExtendedProperty('System.Link.TargetParsingPath')
+            }
+            if ($id -match '^([^\\/!|]+_[a-z0-9]{13})!') { "pkg|$($Matches[1])|$p" }
+        } catch { }
+    }
+}
+
 # Window stacking (see above).
 Add-Type @'
 using System; using System.Runtime.InteropServices;
@@ -126,12 +153,35 @@ public static class QDStack {
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr h);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int size);
-    static System.Collections.Generic.Dictionary<uint, string> names = new System.Collections.Generic.Dictionary<uint, string>();
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, EnumProc cb, IntPtr l);
+    [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, uint flags, System.Text.StringBuilder s, ref int size);
+    static string PathOf(uint pid) {
+        IntPtr h = OpenProcess(0x1000, false, pid);                                     // query limited information
+        if (h == IntPtr.Zero) return "";
+        try {
+            var sb = new System.Text.StringBuilder(1024); int size = sb.Capacity;
+            return QueryFullProcessImageName(h, 0, sb, ref size) ? sb.ToString() : "";
+        } finally { CloseHandle(h); }
+    }
+    // Is a program at this path part of the Store app with this family name (Name_publisher)?
+    // Its folder is ...\WindowsApps\Name_version_arch_resource_publisher\...
+    static bool InPackage(string path, string family) {
+        int cut = family.LastIndexOf('_');
+        foreach (string part in path.Split('\\'))
+            if (part.StartsWith(family.Substring(0, cut + 1), StringComparison.OrdinalIgnoreCase)
+                && part.EndsWith(family.Substring(cut), StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+    // Programs with a window in the last look: process id -> name, path.
+    static System.Collections.Generic.Dictionary<uint, string[]> known = new System.Collections.Generic.Dictionary<uint, string[]>();
     // Process names (lower case, no ".exe") that have a window the taskbar would show:
     // visible, not owned by another window, not a tool window, not cloaked, with a title.
-    public static string TaskbarApps() {
+    // Adds "=<path>" for each rule (see Get-WatchRules) that one of those programs matches.
+    public static string TaskbarApps(string[] rules) {
         var found = new System.Collections.Generic.SortedSet<string>();
-        var seen = new System.Collections.Generic.HashSet<uint>();
+        var now = new System.Collections.Generic.Dictionary<uint, string[]>();
         EnumWindows((h, l) => {
             if (!IsWindowVisible(h) || GetWindow(h, 4) != IntPtr.Zero) return true;     // GW_OWNER
             int ex = GetWindowLong(h, -20);
@@ -139,17 +189,36 @@ public static class QDStack {
             int cloaked; if (DwmGetWindowAttribute(h, 14, out cloaked, 4) == 0 && cloaked != 0) return true;
             if (GetWindowTextLength(h) == 0) return true;
             uint pid; GetWindowThreadProcessId(h, out pid);
-            if (!seen.Add(pid)) return true;
-            string n;
-            if (!names.TryGetValue(pid, out n)) {
-                try { n = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant(); } catch { n = ""; }
-                names[pid] = n;
+            string[] p = Look(pid, now);
+            if (p[0] == "applicationframehost") {                                       // frame around a Store app's own window
+                EnumChildWindows(h, (c, m) => {
+                    uint cp; GetWindowThreadProcessId(c, out cp);
+                    if (cp != pid) found.Add(Look(cp, now)[0]);
+                    return true;
+                }, IntPtr.Zero);
             }
-            if (n != "") found.Add(n);
+            found.Add(p[0]);
             return true;
         }, IntPtr.Zero);
-        if (names.Count > 500) names.Clear();
+        found.Remove("");
+        known = now;                                                                    // forgets closed programs: Windows reuses their ids
+        foreach (string rule in rules) {
+            string[] r = rule.Split(new[] { '|' }, 3);
+            foreach (string[] p in now.Values)
+                if (r[0] == "pkg" ? InPackage(p[1], r[1]) : p[1].StartsWith(r[1], StringComparison.OrdinalIgnoreCase)) { found.Add("=" + r[2]); break; }
+        }
         return string.Join("\r\n", found);
+    }
+    static string[] Look(uint pid, System.Collections.Generic.Dictionary<uint, string[]> now) {
+        string[] p;
+        if (now.TryGetValue(pid, out p)) return p;
+        if (!known.TryGetValue(pid, out p)) {
+            string n = "";
+            try { n = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName.ToLowerInvariant(); } catch { }
+            p = new[] { n, PathOf(pid) };
+        }
+        now[pid] = p;
+        return p;
     }
     static IntPtr dock, over;
     static void Find(string root) {
@@ -174,12 +243,16 @@ public static class QDStack {
 
 $last = ''; $lastWrite = 0; $songKey = $null; $art = $null
 $lastWin = $null; $lastWinWrite = 0; $nextWin = [DateTime]::MinValue
+$started = Get-Date
+$watchText = $null; [string[]]$rules = @()
 $nextPoll = [DateTime]::MinValue
 while ($true) {
     $now = Get-Date
 
     # The dock stopped saying it is alive: exit.
-    if (-not (Test-Path $alivePath) -or ($now - (Get-Item $alivePath).LastWriteTime).TotalSeconds -gt 20) { break }
+    # (The first time ever, this script has only just made the folder, so give the dock a moment.)
+    $seen = if (Test-Path $alivePath) { (Get-Item $alivePath).LastWriteTime } else { $started }
+    if (($now - $seen).TotalSeconds -gt 20) { break }
 
     # Commands from the dock.
     $cmd = $null
@@ -205,7 +278,9 @@ while ($true) {
     if ($Windows -and $now -ge $nextWin) {
         $nextWin = $now.AddSeconds(1)
         try {
-            $apps = [QDStack]::TaskbarApps(); $t = Get-UnixTime
+            $text = if (Test-Path $watchPath) { [IO.File]::ReadAllText($watchPath, $utf8) } else { '' }
+            if ($text -ne $watchText) { $watchText = $text; $rules = @(Get-WatchRules @($text -split "`r?`n" | Where-Object { $_ })) }
+            $apps = [QDStack]::TaskbarApps($rules); $t = Get-UnixTime
             if ($apps -ne $lastWin -or ($t - $lastWinWrite) -ge 4) {
                 [IO.File]::WriteAllText($windowsPath, "t=$t`r`n$apps`r`n", $utf8); $lastWin = $apps; $lastWinWrite = $t
             }
