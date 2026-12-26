@@ -340,6 +340,7 @@ Quantum Dock 2 is a complete rebuild. At a glance:
 - Fixed the dock not appearing on Rainmeter 4.5 ("Dock.lua:1: unexpected symbol" in the log).
 - Fixed apps showing another app's icon when several apps take their icon from the program.
 - Fixed missing running dots for Microsoft Store apps, apps opened through a launcher (such as Blender), and apps like Discord that open through an updater.
+- Fixed the play/pause icon and arrows sitting slightly off centre in Now Playing.
 
 **v2.1.0**
 - New: Manage apps window, with an icon gallery that grows with the window.

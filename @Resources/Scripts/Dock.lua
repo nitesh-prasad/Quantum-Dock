@@ -264,7 +264,6 @@ local function npGeometry()
     -- Song, artist and progress bar fit exactly in the height of the art (= icon size).
     titlePt = math.max(7, round(S * 0.25)),
     artistPt = math.max(6, round(S * 0.2)),
-    glyphPt = math.max(6, round(S * 0.26)),
     amp = math.max(1.2, S * 0.056),              -- wave height
     wave = math.max(10, S * 0.42),               -- wavelength
   }
@@ -275,7 +274,6 @@ local function npGeometry()
     -- wider than the icons so they stay inside the dock's padding.
     K.play = math.max(12, round(S * 0.52))
     K.chev = math.max(8, math.floor((S - K.play) / 2))
-    K.glyphPt = math.max(5, round(S * 0.17))
     K.vizW = round(S * 0.62)
     K.vizH = round(S * 0.55)
     K.gapCtl = math.max(4, round(S * 0.2))
@@ -480,15 +478,13 @@ local function buildInclude()
     text('NpArtistOld', K.artistPt, 200, 400)
     m('NpBtnHi', { 'Meter=Shape', 'Shape=Ellipse 0,0,1 | StrokeWidth 0 | Fill Color 255,255,255,40' })
     m('NpRing', { 'Meter=Shape', 'Shape=Ellipse 0,0,1 | StrokeWidth 0 | Fill Color 0,0,0,0' })
-    local btns = { { 'NpPrev', 0xE76B, 'previous', K.chev }, { 'NpPlay', 0xE768, 'playpause', K.play }, { 'NpNext', 0xE76C, 'next', K.chev } }
+    -- The buttons' click areas. NpIcons draws the circle and the icons, in NpRing.
+    local btns = { { 'NpPrev', 'previous', K.chev }, { 'NpPlay', 'playpause', K.play }, { 'NpNext', 'next', K.chev } }
     for k, b in ipairs(btns) do
-      m(b[1], { 'Meter=String', 'FontFace=Segoe MDL2 Assets', 'FontSize=' .. K.glyphPt,
-        'FontColor=#LabelTextColor#,235', 'StringEffect=Shadow', 'FontEffectColor=0,0,0,60',
-        'StringAlign=CenterCenter', 'SolidColor=0,0,0,1', 'W=' .. b[4], 'H=' .. K.play,
-        'Text=' .. utf8char(b[2]), 'AntiAlias=1',
+      m(b[1], { 'Meter=Image', 'SolidColor=0,0,0,1', 'W=' .. b[3], 'H=' .. K.play,
         'MouseOverAction=[!CommandMeasure ScriptDock "NpButton(' .. k .. ', true)"]',
         'MouseLeaveAction=[!CommandMeasure ScriptDock "NpButton(' .. k .. ', false)"]',
-        'LeftMouseUpAction=[!CommandMeasure ScriptDock "NpCommand(\'' .. b[3] .. '\')"]' })
+        'LeftMouseUpAction=[!CommandMeasure ScriptDock "NpCommand(\'' .. b[2] .. '\')"]' })
     end
   end
   return table.concat(o, '\r\n')
@@ -1137,7 +1133,6 @@ end
 -- Puts the current song into the meters.
 function NpApply()
   if not Np.meters then return end
-  local playing = Np.status == 'playing'
   local artPath = Np.art ~= '' and Np.art or (SKIN:GetVariable('@') .. 'Images\\System\\music.png')
   local cur = State.npCur
   -- A new song while the strip is showing: cross-fade from what was there before.
@@ -1157,12 +1152,8 @@ function NpApply()
   SKIN:Bang('!SetOption', 'NpArt', 'ImageName', artPath)
   SKIN:Bang('!SetOption', 'NpTitle', 'Text', Np.title)
   SKIN:Bang('!SetOption', 'NpArtist', 'Text', Np.artist)
-  SKIN:Bang('!SetOption', 'NpPlay', 'Text', utf8char(playing and 0xE769 or 0xE768))
-  -- Dim the buttons the player does not allow (a single file has no previous or next song).
-  local tc = var('LabelTextColor', '250,250,250')
-  SKIN:Bang('!SetOption', 'NpPrev', 'FontColor', tc .. (Np.canPrev ~= false and ',235' or ',70'))
-  SKIN:Bang('!SetOption', 'NpNext', 'FontColor', tc .. (Np.canNext ~= false and ',235' or ',70'))
-  for _, m in ipairs({ 'NpArt', 'NpTitle', 'NpArtist', 'NpPlay', 'NpPrev', 'NpNext' }) do SKIN:Bang('!UpdateMeter', m) end
+  for _, m in ipairs({ 'NpArt', 'NpTitle', 'NpArtist' }) do SKIN:Bang('!UpdateMeter', m) end
+  NpIcons()
 end
 
 -- Song-change cross-fade (about half a second, run by the animation clock in Tick):
@@ -1348,19 +1339,61 @@ function NpLayout(x, artY, P)
   NpButtons(centers, cy)
 end
 
+-- Draws < (play) >. The icons are shapes around the same centres as the circle, not font
+-- characters: where a character lands depends on the font, its size and Rainmeter's version.
+function NpIcons()
+  local at = State.npIconsAt
+  if not at then return end
+  local K = Geo.np
+  local tc = var('LabelTextColor', '250,250,250')
+  local cx, cy = at.centers[2], at.cy
+  local n = 0
+  local function shape(def)
+    n = n + 1
+    SKIN:Bang('!SetOption', 'NpRing', n == 1 and 'Shape' or ('Shape' .. n), def)
+  end
+  local function path(name, def, close, width, alpha)
+    SKIN:Bang('!SetOption', 'NpRing', name, def .. ' | ClosePath ' .. close)
+    shape(string.format('Path %s | StrokeWidth %.1f | Stroke Color %s,%d | Fill Color 0,0,0,0 | StrokeLineJoin Round | StrokeStartCap Round | StrokeEndCap Round',
+      name, width, tc, alpha))
+  end
+  shape(string.format('Ellipse %.1f,%.1f,%.1f | StrokeWidth 1.4 | Stroke Color %s,200 | Fill Color 0,0,0,0', cx, cy, K.play / 2 - 1, tc))
+  -- Arrows; dimmed when the player does not allow them (a single file has no next song).
+  local hh = math.max(3, round(K.play * 0.19))
+  for k, dir in pairs({ [1] = 1, [3] = -1 }) do
+    local x, w = at.centers[k], hh / 4 * dir * (Cfg.horizontal and 2 or 1)
+    local allowed
+    if k == 1 then allowed = Np.canPrev ~= false else allowed = Np.canNext ~= false end
+    path('Arrow' .. k, string.format('%.2f,%.2f | LineTo %.2f,%.2f | LineTo %.2f,%.2f', x + w, cy - hh, x - w, cy, x + w, cy + hh),
+      0, 1.2, allowed and 235 or 70)
+  end
+  if Np.status == 'playing' then
+    -- Two bars on whole pixels (cx is on a half pixel, so the gap is an odd number).
+    local bw = math.max(1, round(K.play * 0.05))
+    local half = math.floor(K.play * 0.05) + 0.5
+    for _, x in ipairs({ cx - half - bw, cx + half }) do
+      shape(string.format('Rectangle %.1f,%.1f,%d,%d | StrokeWidth 0 | Fill Color %s,235', x, cy - hh, bw, 2 * hh, tc))
+    end
+  else
+    -- A triangle with its three corners equally far from the circle.
+    local r = 2 * hh / math.sqrt(3)
+    path('PlayIcon', string.format('%.2f,%.2f | LineTo %.2f,%.2f | LineTo %.2f,%.2f', cx - r / 2, cy - hh, cx + r, cy, cx - r / 2, cy + hh), 1, 1.4, 235)
+    shape('Rectangle 0,0,0,0 | StrokeWidth 0')    -- replaces the second pause bar
+  end
+  SKIN:Bang('!UpdateMeter', 'NpRing')
+end
+
 -- Places < (play) > with their centres at centers[1..3], all at height cy.
 function NpButtons(centers, cy)
   local K = Geo.np
-  -- Icons can only sit on whole pixels, and a centred icon's middle falls half a pixel to
-  -- the right of its meter's X. Snap the centres to that grid first, so the circle and the
-  -- highlights are drawn around where the icons really are.
+  -- Snapped so that the pause bars fall on whole pixels and stay sharp.
   centers = { round(centers[1]) + 0.5, round(centers[2]) + 0.5, round(centers[3]) + 0.5 }
   cy = round(cy)
-  for k, name in ipairs({ 'NpPrev', 'NpPlay', 'NpNext' }) do npShow(name, centers[k] - 0.5, cy) end
-  local tc = var('LabelTextColor', '250,250,250')
-  SKIN:Bang('!SetOption', 'NpRing', 'Shape',
-    string.format('Ellipse %.1f,%.1f,%.1f | StrokeWidth 1.4 | Stroke Color %s,200 | Fill Color 0,0,0,0', centers[2], cy, K.play / 2 - 1, tc))
-  SKIN:Bang('!UpdateMeter', 'NpRing')
+  for k, name in ipairs({ 'NpPrev', 'NpPlay', 'NpNext' }) do
+    npShow(name, centers[k] - (k == 2 and K.play or K.chev) / 2, cy - K.play / 2)
+  end
+  State.npIconsAt = { centers = centers, cy = cy }
+  NpIcons()
   npShow('NpRing')
   if State.npBtn then
     local r = (State.npBtn == 2) and (K.play / 2 - 1) or (K.chev / 2 + 1)
