@@ -680,10 +680,18 @@ function Update()
     end
     if it.extract and not it.iconSet then
       it.pendingPolls = (it.pendingPolls or 0) + 1
-      if IconReady(i, true) then changed = true
-      elseif it.pendingPolls > 4 then
+      if it.pendingPolls == 5 then
+        -- A stand-in until the icon arrives.
         SetIconImage(i, SKIN:GetVariable('@') .. 'Images\\System\\app.png')
         changed = true
+      end
+      -- Just after Windows starts it may not hand out icons yet, so ask again: after 2, 4,
+      -- 8, 16 and then every 30 seconds, for about five minutes.
+      if it.pendingPolls >= (it.iconRetryAt or 2) and it.pendingPolls < 300 then
+        it.iconWait = math.min(30, (it.iconWait or 1) * 2)
+        it.iconRetryAt = it.pendingPolls + it.iconWait
+        SKIN:Bang('!CommandMeasure', 'IconParent' .. i, 'Update')
+        SKIN:Bang('!UpdateMeasure', 'IconParent' .. i)
       end
     end
   end
@@ -693,21 +701,24 @@ function Update()
 end
 
 function SetIconImage(i, path)
-  local it = Items[i]
-  it.iconSet = true
   SKIN:Bang('!SetOption', 'Icon' .. i, 'ImageName', path)
   SKIN:Bang('!UpdateMeter', 'Icon' .. i)
 end
 
-function IconReady(i, quiet)
+-- Called when FileView has finished with an app's icon. When Windows gives it no icon,
+-- FileView writes an empty file and still reports success, so the file is checked.
+function IconReady(i)
   local it = Items[i]
   if not it or it.iconSet then return false end
   local m = SKIN:GetMeasure('IconChild' .. i)
   if not m then return false end
   local p = m:GetStringValue()
   if p == nil or p == '' then return false end
+  local data = readFile(p)
+  if not data or #data < 100 then return false end
+  it.iconSet = true
   SetIconImage(i, p)
-  if not quiet and not State.running then Layout() end
+  if not State.running then Layout() end
   return true
 end
 
