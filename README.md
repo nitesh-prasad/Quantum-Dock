@@ -8,6 +8,7 @@ Icons magnify under the cursor, apps are added in two clicks, and the music you'
 ![Version](https://img.shields.io/badge/Version-2.1.2-7C5CFF?style=for-the-badge)
 [![Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fnitesh-prasad%2FQuantum-Dock%2Fmaster%2Fdocs%2Fdownloads.json&style=for-the-badge)](https://buymeacoffee.com/niteshprasad/e/612849)
 [![Download](https://img.shields.io/badge/Download-Buy%20Me%20a%20Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/niteshprasad/e/612849)
+[![Download from Gumroad](https://img.shields.io/badge/Download-Gumroad-FF90E8?style=for-the-badge&logo=gumroad&logoColor=black)](https://niteshprasad.gumroad.com/l/quantum-dock-2)
 
 [![Video](https://img.shields.io/badge/Watch-Launch%20%2B%20full%20guide-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/6GRIXtO-iRA)
 
@@ -62,7 +63,7 @@ The launch trailer followed by a complete guide: adding apps, settings, styles, 
 
 [![Download Quantum Dock 2](https://img.shields.io/badge/DOWNLOAD%20NOW-Quantum%20Dock%202%20v2.1.2-7C5CFF?style=for-the-badge&logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/niteshprasad/e/612849)
 
-**Quantum Dock 2 is downloaded only from [Buy Me a Coffee](https://buymeacoffee.com/niteshprasad/e/612849).** You get one file, `Quantum.Dock.2_v2.1.2.rmskin`.
+**Download Quantum Dock 2 from [Buy Me a Coffee](https://buymeacoffee.com/niteshprasad/e/612849) or [Gumroad](https://niteshprasad.gumroad.com/l/quantum-dock-2).** Both give you the same file, `Quantum.Dock.2_v2.1.2.rmskin`.
 
 If you enjoy the dock, you can support future updates:
 
